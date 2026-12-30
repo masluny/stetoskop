@@ -35,7 +35,10 @@ const pobierz = (port, adres) =>
   const pliki = p.files.map((f) => f.path);
   ok('waga paczki', p.size < 4e6, `${(p.size / 1e6).toFixed(2)} MB, ${pliki.length} plików`);
   ok('bez danych badawczych, narzędzi i testów', !pliki.some((f) => /^(dane|narzedzia|badania|prawda|test)\//.test(f)));
-  ok('licencje w środku', pliki.includes('LICENCJE.md') && pliki.includes('strona/czcionki/OFL.txt'));
+  ok(
+    'licencje w środku',
+    ['LICENSE.md', 'LICENCJE.md', 'strona/czcionki/OFL.txt'].every((f) => pliki.includes(f)),
+  );
   const cel = path.join(D, 'czysty katalog ze spacją');
   fs.mkdirSync(cel);
   fs.writeFileSync(path.join(cel, 'package.json'), '{"name":"obcy","version":"1.0.0"}');

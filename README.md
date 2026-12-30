@@ -167,5 +167,13 @@ Wiadukt ze strony z szumem i pogodą wziętymi z KW51 zamiast symulowanych: fał
 - Założenia: jedno uszkodzenie naraz, szczelina otwarta, dostępny pomiar z czasu, gdy obiekt był zdrowy.
 - Dokładność pomiaru łopatki i tarczy (0,010–0,015%) odpowiada laboratorium. Strona pozwala ją pogorszyć 3 i 10 razy.
 
-## Dane i licencje
-Pomiary KW51 (także w paczce): K. Maes, G. Lombaert, KU Leuven, [Zenodo 3745914](https://doi.org/10.5281/zenodo.3745914), **CC BY-NC-SA 4.0**. Obejmuje to `dane/kw51/` i `strona/dane/kw51.json`: trzeba podać autorów, nie wolno używać komercyjnie, a pochodne muszą mieć tę samą licencję. Źródła pozostałych pomiarów są w `dane/pomiary-rzeczywiste.json` i w zakładce Wyniki.
+## Licencja
+Copyright © 2026 Kacper Kotowski. Stetoskop jest darmowy do użytku niekomercyjnego na licencji [PolyForm Noncommercial 1.0.0](LICENSE.md).
+
+- **Wolno** go używać, czytać i zmieniać kod oraz udostępniać go dalej, także po zmianach, w każdym celu niekomercyjnym. Kto dostanie go od Ciebie, musi dostać też licencję i informację o autorze.
+- **Nie wolno** go sprzedawać ani używać programu lub jego kodu, w całości czy w części, do niczego komercyjnego.
+
+To skrót; wiążąca jest treść [LICENSE.md](LICENSE.md). O zgodę na użycie komercyjne zapytaj, [zakładając zgłoszenie](https://github.com/masluny/stetoskop/issues).
+
+## Cudze dane
+Pomiary KW51 (także w paczce): K. Maes, G. Lombaert, KU Leuven, [Zenodo 3745914](https://doi.org/10.5281/zenodo.3745914), **CC BY-NC-SA 4.0**. Obejmuje to `dane/kw51/` i `strona/dane/kw51.json`: trzeba podać autorów, nie wolno używać komercyjnie, a pochodne muszą mieć tę samą licencję. Źródła pozostałych pomiarów są w `dane/pomiary-rzeczywiste.json` i w zakładce Wyniki. Pełna lista cudzych materiałów z licencjami: [LICENCJE.md](LICENCJE.md).
