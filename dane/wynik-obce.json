@@ -1,0 +1,187 @@
+{
+ "czesci": [
+  {
+   "czesc": "korbowod",
+   "model": "korbowod-tet10",
+   "zgodnosc": 8.47693604200117e-9,
+   "L": 0.04784922584403234,
+   "falszywe": 0,
+   "zdrowe": 1000,
+   "wykryte": [
+    63,
+    70
+   ],
+   "wObszarze": [
+    54,
+    63
+   ],
+   "rodzaj": [
+    54,
+    63
+   ]
+  },
+  {
+   "czesc": "dzwignia",
+   "model": "dzwignia-hex8",
+   "zgodnosc": 0.005545669276872722,
+   "L": 0.044897106572981196,
+   "falszywe": 0,
+   "zdrowe": 1000,
+   "wykryte": [
+    52,
+    70
+   ],
+   "wObszarze": [
+    50,
+    52
+   ],
+   "rodzaj": [
+    49,
+    52
+   ]
+  },
+  {
+   "czesc": "wal",
+   "model": "wal-penta15",
+   "zgodnosc": 0.0013270461971740533,
+   "L": 0.055756079907237945,
+   "falszywe": 0,
+   "zdrowe": 1000,
+   "wykryte": [
+    42,
+    70
+   ],
+   "wObszarze": [
+    40,
+    42
+   ],
+   "rodzaj": [
+    33,
+    42
+   ]
+  }
+ ],
+ "falszywe": [
+  0,
+  3000
+ ],
+ "duzePekniecia": [
+  45,
+  45
+ ],
+ "wykryte": {
+  "pekniecie": [
+   92,
+   140
+  ],
+  "ubytek": [
+   65,
+   70
+  ]
+ },
+ "rodzaj": [
+  136,
+  157
+ ],
+ "miejsce": {
+  "pekniecie": [
+   83,
+   92
+  ],
+  "ubytek": [
+   61,
+   65
+  ]
+ },
+ "wielkosc": {
+  "pekniecie": [
+   89,
+   92
+  ],
+  "ubytek": [
+   60,
+   65
+  ]
+ },
+ "obszar": 0.03918722786647315,
+ "blad1": 0.23535585150284832,
+ "blad3": 0.13672882459706437,
+ "warunki": [
+  {
+   "n": "zgodność pliku ≤ 3% dla każdej części",
+   "ok": true,
+   "s": "0.00% 0.55% 0.13%"
+  },
+  {
+   "n": "fałszywe alarmy ≤ 2%",
+   "ok": true,
+   "s": "0/3000 (0.0%)"
+  },
+  {
+   "n": "pęknięcia ≥ 0,12 L wykryte ≥ 90%",
+   "ok": true,
+   "s": "45/45 (100.0%)"
+  },
+  {
+   "n": "rodzaj ≥ 80%",
+   "ok": true,
+   "s": "136/157 (86.6%)"
+  },
+  {
+   "n": "miejsce pęknięć 80–97%",
+   "ok": true,
+   "s": "83/92 (90.2%)"
+  },
+  {
+   "n": "miejsce ubytków 80–97%",
+   "ok": true,
+   "s": "61/65 (93.8%)"
+  },
+  {
+   "n": "obszar: mediana ≤ 10% powierzchni",
+   "ok": true,
+   "s": "3.9%"
+  },
+  {
+   "n": "najbliższa z trzech plam: mediana ≤ 25% L",
+   "ok": true,
+   "s": "13.7% (pierwsza plama: 23.5%)"
+  },
+  {
+   "n": "wielkość pęknięć 80–97%",
+   "ok": true,
+   "s": "89/92 (96.7%)"
+  },
+  {
+   "n": "wielkość ubytków 80–97%",
+   "ok": true,
+   "s": "60/65 (92.3%)"
+  }
+ ],
+ "progi": [
+  [
+   0,
+   0.06,
+   11,
+   43
+  ],
+  [
+   0.06,
+   0.09,
+   19,
+   31
+  ],
+  [
+   0.09,
+   0.12,
+   17,
+   21
+  ],
+  [
+   0.12,
+   1,
+   45,
+   45
+  ]
+ ]
+}

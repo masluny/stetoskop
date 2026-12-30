@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Stetoskop</title>
+<meta name="description" content="Interaktywny stetoskop dla konstrukcji: strona wykrywa pęknięcia, ubytki, luzy i wygięcia ze zmian częstotliwości drgań. W 3D bada się łopatkę sprężarki, tarczę hamulcową i wiadukt, ogląda prawdziwe pomiary mostów Z24 i KW51, śledzi tony mostu dzień po dniu z odjętą pogodą (monitoring, także z własnego pliku CSV), szuka pęknięcia we własnej części wczytanej z Ansysa, Nastrana albo CalculiX-a (BDF, OP2, F06, CDB, RST, INP, FRD) i stuka we własny kubek do mikrofonu. Biały model z czerwonym penetrantem, w ciemnym motywie fluorescencja w ultrafiolecie. Inne nazwy: wykrywanie uszkodzeń z rezonansu, SHM, badania nieniszczące.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="strona/czcionki/czcionki.css">
+<link rel="stylesheet" href="strona/style.css">
+</head>
+<body>
+<header>
+  <a class="znak" href="#badanie">Stetoskop</a>
+  <nav aria-label="Części strony"><a href="#badanie">Badanie</a><a href="#most-z24">Most Z24</a><a href="#monitoring">Monitoring</a><a href="#wlasny-model">Własny model</a><a href="#przedmiot">Twój przedmiot</a><a href="#wyniki">Wyniki</a></nav>
+</header>
+
+<main id="badanie" class="widok">
+  <div class="scena" id="scena1">
+    <canvas id="c1" aria-label="Model 3D badanego obiektu. Kliknij miejsce, żeby ukryć w nim uszkodzenie."></canvas>
+    <div class="gora">
+      <h1 id="tytul">Program słucha łopatki i szuka pęknięcia</h1>
+      <div class="seg" role="group" aria-label="Co pokazać na modelu"><button id="m-gdzie" aria-pressed="true">Gdzie jest uszkodzenie</button><button id="m-martwe" aria-pressed="false">Czego nie usłyszy</button></div>
+      <p id="legenda"></p>
+    </div>
+    <span class="podpis" id="podpis" hidden></span>
+    <div class="tony"><div class="tonyopis"><b>Zmiana każdego tonu</b><span><i class="k tem"></i>temperatura</span><span><i class="k res"></i>niewyjaśniona reszta</span></div><svg id="tony" role="img" aria-label="Wykres zmian częstotliwości poszczególnych tonów"></svg></div>
+  </div>
+  <aside class="panel">
+    <div class="seg trzy" role="group" aria-label="Obiekt"><button data-ob="lopatka" aria-pressed="true">Łopatka</button><button data-ob="tarcza" aria-pressed="false">Tarcza</button><button data-ob="most" aria-pressed="false">Wiadukt</button></div>
+    <section class="werdykt" aria-live="polite"><p class="maly" id="w-nad">Wczytuję model…</p><h2 id="w-tyt">&nbsp;</h2><p id="w-opis"></p><div id="typy"></div></section>
+    <div class="rzad"><button class="gl" id="nowe">Ukryj nowe uszkodzenie</button><button id="odslon">Odsłoń prawdę</button></div>
+    <p class="maly" id="prawda">Możesz też kliknąć miejsce na modelu. Co czwarty obiekt z losowania jest zdrowy.</p>
+    <section><h3>Co zmierzyć dalej</h3><p class="maly" id="n-opis"></p><div id="nast"></div></section>
+    <section><h3>Warunki badania</h3>
+      <label class="suw"><span>Temperatura</span><output id="t-out">31 °C</output><input type="range" id="temp" min="-15" max="40" value="31" step="1"></label>
+      <div class="seg trzy" role="group" aria-label="Dokładność pomiaru"><button data-sz="1" aria-pressed="true">Dobry pomiar</button><button data-sz="3" aria-pressed="false">3× gorszy</button><button data-sz="10" aria-pressed="false">10× gorszy</button></div>
+    </section>
+    <section><h3>Posłuchaj</h3><div class="rzad"><button id="g-zdr">Zdrowy</button><button id="g-bad">Badany</button></div><p class="maly" id="g-opis">Różnicy zwykle nie słychać. Program widzi zmiany rzędu setnych części procenta.</p></section>
+  </aside>
+</main>
+
+<main id="most-z24" class="widok" hidden>
+  <div class="scena" id="scena2"><canvas id="c2" aria-label="Model 3D mostu Z24 z zaznaczonym wskazaniem programu"></canvas>
+    <div class="gora"><h1>Prawdziwy most, niszczony etapami</h1><p>Wiadukt Z24 w Szwajcarii przed rozbiórką w 1998 roku celowo uszkadzano i po każdym etapie mierzono jego tony. Program dostaje tylko te liczby.</p></div>
+    <span class="podpis" id="podpis2" hidden></span>
+    <div class="tony"><div class="tonyopis"><b>Zmiana sześciu tonów względem stanu początkowego</b></div><svg id="tony2" role="img" aria-label="Zmiany częstotliwości mostu Z24"></svg></div></div>
+  <aside class="panel"><section class="werdykt" aria-live="polite"><p class="maly" id="z-nad"></p><h2 id="z-tyt"></h2><p id="z-opis"></p></section><section><h3>Co naprawdę zrobiono</h3><p id="z-prawda"></p></section><section><h3>Etapy</h3><div id="etapy"></div></section><p class="maly" id="z-zrodlo"></p></aside>
+</main>
+
+<main id="monitoring" class="widok" hidden>
+  <div class="scena wyk"><div class="naglowek"><h1 id="mo-tytul">Prawdziwy most przez 15 miesięcy</h1><p id="mo-wstep">Most kolejowy KW51 w Leuven. Szara linia to zmierzony ton, ciemna to ten sam ton po odjęciu pogody. Kolor zaznacza to, czego pogoda nie tłumaczy.</p></div>
+    <svg id="mo-wykres" role="img" aria-label="Przebieg tonów mostu w czasie, przed odjęciem wpływu pogody i po nim"></svg>
+    <label class="sr" for="mo-dzien">Dzień na wykresie</label><input type="range" id="mo-dzien" min="0" max="10" value="0"></div>
+  <aside class="panel"><section class="werdykt" aria-live="polite"><p class="maly" id="mo-nad">Wczytuję 11 tysięcy godzin pomiarów…</p><h2 id="mo-tyt">&nbsp;</h2><p id="mo-opis"></p></section>
+    <section id="mo-prawda-s"><h3>Co naprawdę się działo</h3><p id="mo-prawda"></p></section>
+    <section><h3>Zmiana tonów tego dnia</h3><div id="mo-tony"></div></section>
+    <section id="mo-liczby"></section>
+    <section><h3>Twoja konstrukcja</h3><p class="maly">Wczytaj CSV: pierwsza kolumna to czas, dalej temperatura (może jej nie być) i co najmniej dwa tony w Hz. Plik zostaje w przeglądarce.</p><div class="rzad" style="margin-top:8px"><label class="plik">Wczytaj CSV<input type="file" id="mo-plik" accept=".csv,.txt,text/csv,text/plain"></label><button id="mo-kw51" hidden>Wróć do KW51</button></div><label class="suw" id="mo-zdr-l" hidden style="margin-top:10px"><span>Zdrowa do</span><output id="mo-zdr-o"></output><input type="range" id="mo-zdr" min="10" max="90" value="40"></label><p class="maly" id="mo-blad" role="alert"></p><pre class="maly" id="mo-wzor">czas;temperatura;ton 1;ton 2
+2024-05-15 13:00;12,5;3,214;5,402</pre></section>
+    <p class="maly" id="mo-zrodlo">Dane: K. Maes, G. Lombaert, KU Leuven, <a href="https://doi.org/10.5281/zenodo.3745914">Zenodo 3745914</a>, licencja <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>; przeliczone na potrzeby tej strony.</p></aside>
+</main>
+
+<main id="wlasny-model" class="widok" hidden>
+  <div class="scena" id="scena3"><canvas id="c3" aria-label="Model 3D wczytanej części z zaznaczonym miejscem uszkodzenia"></canvas>
+    <div class="gora"><h1 id="wm-tytul">Uszkodzenie w Twojej części</h1><p id="wm-wstep">Program bierze siatkę i drgania policzone w Ansysie, Nastranie albo CalculiX-ie. Potem wystarczą tony zmierzone na zdrowej i na badanej sztuce.</p></div>
+    <span class="podpis" id="podpis3" hidden></span>
+    <div class="tony"><div class="tonyopis"><b>Zmiana każdego tonu</b></div><svg id="tony3" role="img" aria-label="Zmiany częstotliwości wczytanej części"></svg></div></div>
+  <aside class="panel"><section class="werdykt cisza" aria-live="polite"><p class="maly" id="wm-nad">Zacznij od przykładu albo wczytaj własne pliki</p><h2 id="wm-tyt">Brak modelu</h2><p id="wm-opis"></p><div id="wm-typy"></div><progress id="wm-postep" max="1" hidden aria-label="Postęp obliczeń"></progress></section>
+    <p class="maly" id="wm-blad" role="alert"></p>
+    <section id="wm-gdzie" hidden><h3>Gdzie szukać</h3><div id="wm-plamy"></div><p class="maly" id="wm-obszar"></p></section>
+    <section><h3>1. Model</h3><p class="maly">Dwa pliki naraz: BDF i OP2 albo F06 (Nastran), CDB i RST (Ansys), INP i FRD (CalculiX). Tylko elementy bryłowe, najlepiej 15–25 tonów. Pliki zostają w przeglądarce.</p><div class="rzad" style="margin-top:8px"><label class="plik">Wczytaj pliki<input type="file" id="wm-pliki" multiple accept=".bdf,.dat,.nas,.fem,.f06,.op2,.cdb,.rst,.inp,.frd"></label><button id="wm-przyklad">Przykład: korbowód</button></div><ul class="maly" id="wm-info"></ul></section>
+    <section id="wm-pomiar" hidden><h3>2. Zmierzone tony</h3><label class="maly" for="wm-csv">Po wierszu na sesję. W kolumnie „stan” wpisz „zdrowy” albo „teraz”.</label><textarea id="wm-csv" rows="6" spellcheck="false" wrap="off"></textarea><div class="rzad"><label class="plik">Wczytaj CSV<input type="file" id="wm-plik" accept=".csv,.txt,text/csv,text/plain"></label><button class="gl" id="wm-szukaj">Szukaj uszkodzenia</button></div><label class="suw" style="margin-top:10px"><span>Błąd pomiaru tonu</span><output id="wm-szum-o"></output><input type="range" id="wm-szum" min="0" max="8" value="1" step="1"></label></section>
+    <section id="wm-prawda-s" hidden><h3>Co naprawdę jest pęknięte</h3><button id="wm-odslon">Odsłoń prawdę</button><p id="wm-prawda" hidden></p></section>
+  </aside>
+</main>
+
+<main id="przedmiot" class="widok" hidden>
+  <div class="pas"><div class="szer">
+    <h1>Postukaj w kubek i sprawdź, czy coś się w nim zmieniło</h1>
+    <p class="wstep">Potrzebujesz kubka albo kieliszka, łyżeczki i kawałka plasteliny. Plastelina udaje uszkodzenie: zmienia tony, ale niczego nie niszczy. Nagranie zostaje w tej przeglądarce.</p>
+    <canvas id="widmo" aria-label="Widmo dźwięku na żywo"></canvas>
+    <div class="kroki">
+      <section><h3>Stan wyjściowy</h3><p>Postaw kubek na ściereczce. Stuknij łyżeczką w brzeg 10 razy, co sekundę, w różnych miejscach.</p><div class="rzad"><button class="gl" id="n1">Nagraj</button><label class="plik">Wczytaj plik<input type="file" id="p1" accept="audio/*,video/mp4"></label></div><p class="stan" id="s1">Jeszcze nic nie nagrano.</p></section>
+      <section><h3>Po zmianie</h3><p>Przyklej do brzegu kulkę plasteliny wielkości grochu. Nie przesuwaj telefonu ani komputera. Znów 10 stuknięć.</p><div class="rzad"><button class="gl" id="n2" disabled>Nagraj</button><label class="plik">Wczytaj plik<input type="file" id="p2" accept="audio/*,video/mp4"></label></div><p class="stan" id="s2">Najpierw stan wyjściowy.</p></section>
+      <section class="wynik" aria-live="polite"><h3 id="r-tyt">Wynik</h3><p id="r-opis">Pojawi się po obu seriach. Nie masz mikrofonu? Zobacz przebieg na symulowanym kubku.</p><div class="rzad"><button id="demo">Symulowany kubek</button><button id="demo0">Ten sam, bez plasteliny</button></div></section>
+    </div>
+    <div id="r-tony"></div>
+    <p class="maly">Ten tryb sprawdziłem na razie tylko na dźwiękach syntetycznych: 60 prób bez zmiany dało 0 fałszywych alarmów, a 0,3–2 g plasteliny na symulowanym kubku 310 g wykrył w 21 próbach na 21. Prawdziwe stuknięcia dopiero przed nami.</p>
+  </div></div>
+</main>
+
+<main id="wyniki" class="widok" hidden><div id="w-tresc"></div></main>
+
+<footer>Prototyp badawczy. Nie służy do decyzji o bezpieczeństwie samolotu, samochodu ani budowli i nie spełnia żadnej normy badań.</footer>
+<script src="silnik/parametry.js"></script>
+<script src="silnik/powloka.js"></script>
+<script src="silnik/obiekty.js"></script>
+<script src="silnik/sluch.js"></script>
+<script src="silnik/csv.js"></script>
+<script src="strona/scena.js"></script>
+<script src="strona/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Stetoskop: pudełko</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="strona/czcionki/czcionki.css">
+<style>
+:root { --tlo: #f4f4f2; --pole: #fff; --ink: #17181b; --cichy: #5c5f66; --linia: #d9d9d5; --barw: #b3201f; color-scheme: light dark }
+@media (prefers-color-scheme: dark) { :root { --tlo: #120c24; --pole: #1c1436; --ink: #efeafc; --cichy: #a79fc4; --linia: #352a58; --barw: #d4ff5a } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--tlo); color: var(--ink); font: 17px/1.5 Barlow, sans-serif }
+main { max-width: 940px; margin: 0 auto; padding: 28px 20px 60px }
+h1, h2 { font-family: 'Barlow Condensed', sans-serif; line-height: 1.1; margin: 0 }
+h1 { font-size: 26px; font-weight: 600 }
+h2 { font-size: 26px; margin: 36px 0 10px }
+#stan { font: 700 clamp(38px, 8vw, 62px)/1.05 'Barlow Condensed', sans-serif; margin: 10px 0 6px }
+#stan.alarm { color: var(--barw) }
+p { margin: 6px 0; max-width: 62ch }
+.cichy { color: var(--cichy) }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--linia); vertical-align: middle }
+th { font-weight: 600; font-size: 15px; color: var(--cichy) }
+td svg { display: block; width: 100%; height: 34px }
+td.w { width: 45% }
+td:first-child { white-space: nowrap }
+progress { width: 100%; height: 10px; accent-color: var(--barw) }
+a { color: inherit }
+li { margin: 0 0 10px }
+ul { padding: 0; list-style: none; margin: 0 }
+footer { border-top: 1px solid var(--linia); margin-top: 44px; padding-top: 14px }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="nazwa">Pudełko</h1>
+  <div id="stan" role="status">Łączę się…</div>
+  <p id="opis"></p>
+  <progress id="postep" max="1" hidden aria-label="Postęp nauki"></progress>
+  <h2>Tony</h2>
+  <div id="tony"></div>
+  <h2>Zdarzenia</h2>
+  <ul id="zdarzenia"></ul>
+  <footer class="cichy">
+    <p><a href="pomiary.csv" download="pomiary.csv">Pobierz pomiary (CSV)</a>. Ten plik wczytasz też w zakładce Monitoring programu Stetoskop.</p>
+    <p>Prototyp badawczy. Brak alarmu nie znaczy, że konstrukcja jest bezpieczna.</p>
+  </footer>
+</main>
+<script>
+const $ = (i) => document.getElementById(i);
+const pl = (v, n) => v.toFixed(n).replace('.', ',').replace('-', '−');
+const data = (ms) => new Date(ms).toLocaleString('pl', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dzien = (ms) => new Date(ms).toLocaleDateString('pl', { day: 'numeric', month: 'long', year: 'numeric' });
+const el = (t, tekst, kl) => { const e = document.createElement(t); if (tekst != null) e.textContent = tekst; if (kl) e.className = kl; return e; };
+function linia(H, k, od) {
+  const v = H.map((w) => w[k]).filter((x) => x != null);
+  if (v.length < 2) return el('span', 'za mało danych', 'cichy');
+  const s = [...v].sort((a, b) => a - b), m = s[s.length >> 1], r = Math.max(0.004, ...v.map((x) => Math.abs(x / m - 1)));
+  const t0 = H[0][0], t1 = H[H.length - 1][0] || t0 + 1;
+  let d = '', pioro = false;
+  for (const w of H) {
+    if (w[k] == null) { pioro = false; continue; }
+    d += (pioro ? 'L' : 'M') + ((w[0] - t0) / (t1 - t0) * 300).toFixed(1) + ' ' + (17 - (w[k] / m - 1) / r * 15).toFixed(1);
+    pioro = true;
+  }
+  const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  n.setAttribute('viewBox', '0 0 300 34'); n.setAttribute('preserveAspectRatio', 'none'); n.setAttribute('role', 'img');
+  n.setAttribute('aria-label', 'Przebieg tonu, zakres ±' + pl(r * 100, 1) + '%');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('vector-effect', 'non-scaling-stroke'); p.setAttribute('stroke-width', '1.4');
+  n.append(p); return n;
+}
+async function odswiez() {
+  let s;
+  try { const o = await fetch('stan.json'); if (!o.ok) throw 0; s = await o.json(); }
+  catch { $('stan').textContent = 'Pudełko nie odpowiada'; $('stan').className = 'alarm'; $('opis').textContent = 'Sprawdź zasilanie i sieć. Próbuję dalej.'; return; }
+  document.title = 'Stetoskop: ' + s.nazwa; $('nazwa').textContent = s.nazwa;
+  const cisza = s.ostatni && Date.now() - s.ostatni > 3 * 36e5;
+  const D = s.ocena && s.ocena.zmiana;
+  $('stan').className = s.alarm || cisza ? 'alarm' : '';
+  $('stan').textContent = s.alarm ? 'Konstrukcja się zmieniła' : cisza ? 'Czujnik milczy' : { rozpoznanie: 'Szukam tonów', nauka: 'Uczę się pogody', pilnuje: 'Bez zmian' }[s.etap];
+  $('opis').textContent = s.alarm && D ? 'Pogoda tego nie tłumaczy. Zmiana zaczęła się około ' + dzien(D.dzien) + '. Obejrzyj konstrukcję i wezwij kogoś z uprawnieniami.'
+    : s.etap === 'rozpoznanie' ? 'Pierwsza doba: program słucha i wybiera tony, które da się śledzić.'
+    : s.etap === 'nauka' ? 'Do ' + dzien(s.zdroweDo) + ' program poznaje wpływ temperatury. W tym czasie nie alarmuje.'
+    : s.ostatni ? 'Ostatni pomiar: ' + data(s.ostatni) + (s.temperatura == null ? '' : ', ' + pl(s.temperatura, 1) + ' °C') + '.' : '';
+  $('postep').hidden = s.etap === 'pilnuje'; $('postep').value = s.postep;
+  const T = $('tony'); T.replaceChildren();
+  if (s.tony.length) {
+    const t = el('table'), h = el('tr'); ['Ton', 'Ostatnio', s.alarm ? 'Zmiana' : 'Błąd', 'Ostatnie 90 dni'].forEach((n) => h.append(el('th', n))); t.append(h);
+    s.tony.forEach((q, i) => {
+      const r = el('tr'), z = s.alarm && D && D.delta[i];
+      r.append(el('td', pl(q.nazwa, 2) + ' Hz'), el('td', q.f ? pl(q.f, 3) : 'niesłyszalny'), el('td', z ? (z.d > 0 ? '+' : '') + pl(z.d * 100, 2) + '%' : q.sd ? '±' + pl(q.sd / q.f * 100, 2) + '%' : ''));
+      const c = el('td', null, 'w'); c.append(linia(s.historia, i + 2)); r.append(c); t.append(r);
+    });
+    T.append(t);
+    if (s.maszyny.length) T.append(el('p', 'Pominięte jako praca maszyn: ' + s.maszyny.map((f) => pl(f, 2) + ' Hz').join(', ') + '.', 'cichy'));
+  } else T.append(el('p', 'Jeszcze ich nie znam.', 'cichy'));
+  const Z = $('zdarzenia'); Z.replaceChildren();
+  if (!s.zdarzenia.length) Z.append(el('li', 'Nic się nie wydarzyło.', 'cichy'));
+  for (const z of s.zdarzenia) { const l = el('li'); l.append(el('div', data(z.ms), 'cichy'), el('div', z.tekst)); Z.append(l); }
+}
+odswiez(); setInterval(odswiez, 30000);
+</script>
+</body>
+</html>

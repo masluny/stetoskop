@@ -1,0 +1,20 @@
+{
+ "z24": {
+  "opis": "Most Z24 (Szwajcaria, 1998): zmierzone częstotliwości [Hz] w kolejnych etapach celowego niszczenia",
+  "zrodlo": "Brincker, Andersen: Identification of the Swiss Z24 Highway Bridge by Frequency Domain Decomposition, IMAC 20, 2002, tabela 1",
+  "url": "https://vbn.aau.dk/ws/portalfiles/portal/12774337/Identification_of_the_Swiss_Z24_Highway_Bridge_by_Frequency_Domain_Decomposition",
+  "f": {"02":[3.876,5.021,9.828,10.28,12.70,13.48],"03":[3.871,5.059,9.836,10.30,12.83,13.41],"04":[3.858,4.926,9.770,10.23,12.46,13.20],"05":[3.763,5.003,9.397,9.801,12.17,13.21],"06":[3.686,4.917,9.253,9.681,12.12,13.05],"07":[3.842,4.648,9.705,10.16,12.11,13.13],"08":[3.856,4.886,9.783,10.31,12.50,13.10],"09":[3.869,4.853,9.819,10.30,12.33,13.31],"10":[3.860,4.871,9.789,10.33,12.29,13.31],"11":[3.853,4.696,9.799,10.32,12.11,13.17],"12":[3.846,4.678,9.735,10.21,11.72,13.17],"13":[3.847,4.715,9.747,10.21,11.73,13.21],"14":[3.842,4.689,9.754,10.20,11.70,13.21],"15":[3.846,4.648,9.764,10.24,11.60,13.05],"16":[3.830,4.689,9.739,10.21,11.66,13.11],"17":[3.825,4.720,9.720,10.18,11.71,13.18]},
+  "etap": {"02":"stan odniesienia","03":"filar obniżony o 20 mm","04":"filar obniżony o 40 mm","05":"filar obniżony o 80 mm","06":"filar obniżony o 95 mm","07":"przechył fundamentu","08":"filar podniesiony, nowe odniesienie","09":"odspojenie betonu 12 m²","10":"odspojenie betonu 24 m²","11":"osuwisko przy przyczółku","12":"ścięte przeguby betonowe","13":"zerwane głowice kotwiące","14":"zerwane głowice kotwiące 2","15":"przecięte cięgna 1","16":"przecięte cięgna 2","17":"przecięte cięgna 3"},
+  "prawda": "etapy 03-06: opuszczany filar przy x=44 m, rysy dźwigara w pasie ok. x=37,4-48,6 m"
+ },
+ "belka_swobodna_nacieta_od_dolu": {
+  "opis": "stal 750x25x6 mm, zawieszona swobodnie, nacięcie piłą w x=375 mm, głębokość 1 i 3 mm", "L":0.75,"b":0.025,"h":0.006,"x":0.375,
+  "zrodlo": "Khatir, Dekemele, Loccufier, Khatir, Abdel Wahab: C. R. Mecanique 346 (2018) 110-120, tabele 2-4", "url":"https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.11.008.pdf",
+  "f0":[56.75,156.39,306.19,506.15], "f":{"1":[56.3835,156.3035,305.4699,506.0238],"3":[54.3088,156.0788,296.3372,505.5442]}
+ },
+ "belka_swobodna_nacieta_z_boku": {
+  "opis": "stal 1000x70x10 mm, zawieszona swobodnie, nacięcia od krawędzi 12,5 mm (scen. 1) oraz 12,5 i 13,3 mm (scen. 2), między 0,29 a 0,36 m", "L":1.0,"b":0.07,"h":0.01,"x":[0.29,0.36],
+  "zrodlo": "Damage Evaluation of Free-Free Beam Based on Vibration Testing, Applied Mechanics 1(2) (2020) 142-152, tabele 2-3", "url":"https://www.mdpi.com/2673-3161/1/2/10/htm",
+  "f0":[50.83,140.40,274.74,456.94,678.90], "f":{"1":[50.65,139.69,273.77,456.38,675.99],"2":[50.36,138.64,273.53,454.60,672.58]}
+ }
+}

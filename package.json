@@ -1,0 +1,29 @@
+{
+  "name": "stetoskop",
+  "private": true,
+  "version": "3.0.0",
+  "description": "Wykrywanie uszkodzeń konstrukcji ze zmian częstotliwości drgań. Prototyp badawczy.",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node stetoskop.js otwórz",
+    "test": "node test/wszystkie.js",
+    "test:szybkie": "node test/wszystkie.js szybkie"
+  },
+  "bin": {
+    "stetoskop": "stetoskop.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "files": [
+    "stetoskop.js",
+    "polecenia/",
+    "silnik/",
+    "strona/",
+    "index.html",
+    "docs/METODA.md",
+    "LICENCJE.md",
+    "pudelko/"
+  ]
+}

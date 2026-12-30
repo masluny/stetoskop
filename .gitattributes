@@ -1,0 +1,7 @@
+# bajty bez zmian także na Windowsie: testy czytają pliki z Nastrana i Ansysa takie, jakie są
+* -text
+*.op2 binary
+*.rst binary
+dane/** linguist-generated
+strona/dane/** linguist-generated
+silnik/obcy-dane.js linguist-generated

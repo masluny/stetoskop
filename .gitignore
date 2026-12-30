@@ -1,0 +1,15 @@
+# solwery i ich paczki pobiera narzedzia/pobierz.py
+narzedzia/solwery/
+narzedzia/paczki/
+# paczkę tworzy „npm pack”
+*.tgz
+node_modules/
+# surowy plik KW51 (12 MB) jest na Zenodo: dane/kw51/ZRODLO.md
+dane/kw51/trackedmodes.mat
+# duże wydruki z MYSTRANA, te same drgania są w plikach OP2; testy czytają tylko jeden
+dane/modele/*.f06
+!dane/modele/wspornik-tet10.f06
+__pycache__/
+*.pyc
+.DS_Store
+*.log

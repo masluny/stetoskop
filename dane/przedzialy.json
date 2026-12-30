@@ -1,0 +1,68 @@
+{
+ "lopatka": {
+  "wygiecie": {
+   "miejsce": null,
+   "wielkosc": 0.9899,
+   "n": 50
+  },
+  "pekniecie": {
+   "miejsce": 0.7683,
+   "wielkosc": 0.7474,
+   "n": 99
+  },
+  "ubytek": {
+   "miejsce": 0.9716,
+   "wielkosc": 0.9759,
+   "n": 46
+  },
+  "luz": {
+   "miejsce": null,
+   "wielkosc": 0.9603,
+   "n": 38
+  }
+ },
+ "tarcza": {
+  "pekniecie": {
+   "miejsce": 0.8771,
+   "wielkosc": 0.9845,
+   "n": 86,
+   "magnesy": [
+    0.9505,
+    0.8771,
+    0.9028
+   ]
+  },
+  "ubytek": {
+   "miejsce": 0.6997,
+   "wielkosc": 0.9744,
+   "n": 54,
+   "magnesy": [
+    0.9542,
+    0.6997,
+    0.6477
+   ]
+  },
+  "zwichrowanie": {
+   "miejsce": null,
+   "wielkosc": 0.9999,
+   "n": 22
+  }
+ },
+ "most": {
+  "luz": {
+   "miejsce": 0.5001,
+   "wielkosc": 0.6537,
+   "n": 46
+  },
+  "pekniecie": {
+   "miejsce": 0.8414,
+   "wielkosc": 0.8919,
+   "n": 63
+  },
+  "ubytek": {
+   "miejsce": 0.8822,
+   "wielkosc": 0.7289,
+   "n": 27
+  }
+ }
+}
