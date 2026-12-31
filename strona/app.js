@@ -1138,7 +1138,11 @@
         $('wm-wstep').textContent =
           `${r.wymiary.join(' × ')}, ${pl(r.opis.wezlow)} węzłów, ${ile(r.opis.tony.length, 'ton', 'tony', 'tonów')} ${dane.plaskownik ? 'z własnego solvera' : 'w pliku ' + r.pliki[1]}.`;
         $('wm-info').innerHTML = [
-          `Pliki pasują do siebie: częstotliwości zgadzają się co do ${pl(max(0.01, r.opis.zgodnosc * 100), 2)}%.`,
+          ...(dane.plaskownik
+            ? []
+            : [
+                `Pliki pasują do siebie: częstotliwości zgadzają się co do ${pl(max(0.01, r.opis.zgodnosc * 100), 2)}%.`,
+              ]),
           ...r.opis.uwagi,
         ]
           .map((u) => `<li>${esc(u)}</li>`)
@@ -1328,7 +1332,8 @@
       document.querySelectorAll('#wm-plamy button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
       if (!V3) return;
       V3.kotwica = p.ekran;
-      przodem(p.n);
+      // blachę widać z obu stron, więc wybieramy górną
+      przodem(p.rodz === 'blacha' && p.n[2] < 0 ? p.n.map((v) => -v) : p.n);
       $('podpis3').textContent = `Węzeł ${p.wezel}`;
       $('podpis3').hidden = false;
       V3.brudne = true;
@@ -1336,13 +1341,9 @@
     };
     // obrót tak, żeby miejsce o normalnej n było z przodu
     const przodem = ([nx, ny, nz]) => {
-      if (abs(nz) > 0.75) {
-        V3.yaw = -0.6;
-        V3.pitch = nz > 0 ? 0.75 : -0.7;
-      } else {
-        V3.yaw = Math.atan2(nx, -ny) + 0.45;
-        V3.pitch = 0.25 + 0.5 * nz;
-      }
+      const bok = Math.hypot(nx, ny);
+      V3.yaw = bok > 0.15 ? Math.atan2(nx, -ny) + 0.45 : -0.6;
+      V3.pitch = nz > 0.75 ? 0.75 : nz < -0.75 ? -0.7 : 0.25 + 0.5 * nz;
     };
     $('wm-szukaj').onclick = async () => {
       const t = ++tura;
@@ -1417,7 +1418,8 @@
         $('wm-szukaj').disabled = false;
       }
     };
-    const cyfry = (v) => pl(+v.toPrecision(3), abs(v) < 1 ? 4 : abs(v) < 100 ? 1 : 0).replace('-', '−');
+    const cyfry = (v) =>
+      abs(v) < 1e-9 ? '0' : pl(+v.toPrecision(3), abs(v) < 1 ? 4 : abs(v) < 100 ? 1 : 0).replace('-', '−');
     $('wm-plamy').onclick = (e) => {
       const b = e.target.closest('button');
       if (b) naMiejsce(+b.dataset.i);

@@ -144,6 +144,10 @@ button:disabled {
   outline: 3px solid var(--barw);
   outline-offset: 2px;
 }
+/* ukryte pola plików mają zostać w swoim przycisku: bez tego wydłużały stronę pod stopkę */
+.plik {
+  position: relative;
+}
 .plik input {
   position: absolute;
   opacity: 0;

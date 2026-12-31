@@ -683,7 +683,14 @@ const Obcy = (() => {
           const r = hypot(X[3 * i] - p[0], X[3 * i + 1] - p[1], X[3 * i + 2] - p[2]);
           if (r < bd) [b, bd] = [i, r];
         }
-        return { p, n: t.miejsca[s.srodek].n, masa: s.masa, wezel: B.model.nr[b], miejsc: s.miejsca.length };
+        return {
+          p,
+          n: t.miejsca[s.srodek].n,
+          rodz: t.miejsca[s.srodek].rodz,
+          masa: s.masa,
+          wezel: B.model.nr[b],
+          miejsc: s.miejsca.length,
+        };
       });
       const [a0, s, c0] = kwantyle(o, naj, [(1 - poz.wielkosc) / 2, 0.5, (1 + poz.wielkosc) / 2]);
       /* Hipotezy mają wielkości co ok. 40%, więc prawda leżąca między dwiema sąsiednimi należy do obu. Tak samo liczyły
@@ -723,7 +730,7 @@ const Obcy = (() => {
       if (out.ciezarki) out.opis.push(`  Bez ciężarków byłoby to ${pr(out.ciezarki.przed, 1)}.`);
       else if (pl.plamy.length > 1 && pl.plamy[0].masa / suma < 0.8 && !P.ciezarki?.length)
         uwagi.push(
-          'Te miejsca brzmią prawie tak samo. Rozróżniłyby je ciężarki przyklejone, zanim część się uszkodziła: zaplanuj je dla następnej sztuki (paszport).',
+          'Te miejsca brzmią prawie tak samo. Rozróżniłyby je ciężarki przyklejone, zanim część się uszkodziła. Zaplanuj je dla następnej sztuki, póki jest zdrowa.',
         );
     } else
       out.opis.push(

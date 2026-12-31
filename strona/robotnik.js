@@ -666,7 +666,8 @@ async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
       a = min(a, w.model.X[i]);
       b = max(b, w.model.X[i]);
     }
-    return b - a;
+    // blacha ma w pliku zerową grubość, a w rzeczywistości nie
+    return max(b - a, ...(B.pole > 0 ? w.model.elementy.map((e) => e.h || 0) : [0]));
   });
   return {
     opis,

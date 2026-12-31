@@ -149,3 +149,17 @@ Ciężarki, łącznie dla brył i blach wśród wykrytych: pierwsze wskazane mie
 mediana obszaru co najmniej 2 razy mniejsza niż bez nich; prawda w obszarze „90%” w ≥ 80% przypadków. Belki podaję osobno, bez warunku.
 
 Strojenie zakończone 12:42; parametry w `dane/blad-obcy.json` i `dane/przedzialy-obcy.json` są już ostateczne. Zestawy testowe powstają dopiero teraz.
+
+### Wynik testów blach, belek i ciężarków (otwarte raz, 12:50–12:58)
+17 z 19 warunków spełnionych (`node badania/podsumuj-import2.js`, `dane/wynik-import2.json`). Nie przeszły dwa, oba o włos:
+- wielkość ubytków w blachach w przedziale „90%”: 62 z 79, czyli 78,5% zamiast ≥ 80%,
+- prawda w obszarze „90%” przy dwóch ciężarkach: 206 z 262, czyli 78,6% zamiast ≥ 80%.
+Najgorzej wypadł korbowód: drugi ciężarek pogorszył wynik (pierwsze miejsce trafione w 26 z 48 przypadków z jednym, w 17 z dwoma).
+Blachy osobno: miejsce pęknięcia w obszarze tylko w 33 z 44 na kadłubie i 28 z 37 na skrzynce; rodzaj ubytku trafiony w 43 z 79.
+
+### Poprawka i nowy test ciężarków (warunki zapisane 13:01, przed wygenerowaniem zestawu `test-magnes2`)
+Przyczyna na korbowodzie: drugi ciężarek zbliża do siebie tony, które bez niego leżą dalej, i zaczynają się one mieszać z uszkodzeniem. Program nie ufał tonom bliższym niż 3,5%,
+ale sprawdzał to tylko bez ciężarków. Teraz sprawdza każdy zestaw. Miejsca ciężarków, reszta metody i części do strojenia bez zmian; parametry przeliczone tym samym `strojenie.sh`.
+Nowy zestaw: te same sześć części (bryły i blachy) i stojak, po 50 nowych uszkodzeń, ziarna od 71000 do 77000. Warunki dla ciężarków te same cztery co wyżej, a do tego:
+na żadnej części dwa ciężarki nie mogą trafiać rzadziej niż żaden. Uwaga: przyczynę znalazłem, patrząc na zdrowy korbowód z ciężarkami, więc dla tej jednej części test jest mniej niezależny.
+Warunku o wielkości ubytków nie powtarzam, bo nic w nim nie zmieniłem.

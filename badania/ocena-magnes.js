@@ -106,7 +106,7 @@ for (const [i, c] of PRZ.entries()) {
           (_, j) => log(c.uszkodzony[k + 1][j] / c.zdrowy[k + 1][j]) - log(c.uszkodzony[0][j] / c.zdrowy[0][j]),
         ),
         P: Array.from(Q.P),
-        pary: Mg.bliskie(M, T, d.p),
+        pary: Mg.bliskie(M, T, Q),
         m0: Array.from({ length: n }, (_, j) => f * t.mu[naj[1] * n + j]),
         y0: Array.from({ length: n }, (_, j) => log(c.uszkodzony[0][j] / c.zdrowy[0][j])),
         r: Array.from({ length: n }, (_, j) => log(c.zdrowy[k + 1][j] / c.zdrowy[0][j]) - log(Q.f[d.p[j]])),

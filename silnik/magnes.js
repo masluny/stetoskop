@@ -226,17 +226,19 @@ const Magnes = (() => {
   // hipotezy, które po zwykłym pomiarze jeszcze się liczą, z przewidywaniami dla punktów z ciężarkiem
   /* Pary tonów bliższych sobie niż 3,5%: uszkodzenie i ciężarek potrafią je zbliżyć i pomieszać, a to zależy od dokładnego
      odstępu, którego model nie zna. Zmianie wpływu ciężarka na takie tony ufamy tylko z grubsza. */
-  const bliskie = (B, tab, tony) => {
-    const L = [];
+  const bliskie = (B, tab, Q) => {
+    const L = [],
+      { tony } = Q;
+    // blisko siebie mogą być dopiero z ciężarkiem, bo każdy ton spada o co innego
+    const blisko = (lam, i, j) => abs(0.5 * log(lam[tab.obs[tony[i]]] / lam[tab.obs[tony[j]]])) < 0.035;
     for (let i = 0; i < tony.length; i++)
-      for (let j = i + 1; j < tony.length; j++)
-        if (abs(0.5 * log(B.lam[tab.obs[tony[i]]] / B.lam[tab.obs[tony[j]]])) < 0.035) L.push([i, j]);
+      for (let j = i + 1; j < tony.length; j++) if (blisko(B.lam, i, j) || blisko(Q.w0, i, j)) L.push([i, j]);
     return L;
   };
   const MIESZANIE = 0.3; // część różnicy przesunięć obu tonów, o którą może się pomylić przewidywanie
   const zakres = (B, tab, o, Qs, lim = 2500) => {
     const hs = istotne(o.w, lim, 0.9995);
-    return { hs, Qs, pary: bliskie(B, tab, Qs[0].tony), mu: przewidz(B, tab.bud, tab, Qs, hs, (h) => o.T.H[h].v) };
+    return { hs, Qs, pary: Qs.map((Q) => bliskie(B, tab, Q)), mu: przewidz(B, tab.bud, tab, Qs, hs, (h) => o.T.H[h].v) };
   };
 
   /* Łączna wiarygodność: pomiar bez ciężarka i z ciężarkiem w kilku punktach.
@@ -251,7 +253,8 @@ const Magnes = (() => {
       r = new Float64Array(N),
       z = new Float64Array(N),
       m = new Float64Array(N),
-      D = new Float64Array(N);
+      D = new Float64Array(N),
+      mie = new Float64Array(N);
     const y = new Float64Array(N);
     y.set(pom.y);
     Z.forEach((q, k) => y.set(q.y, (k + 1) * n));
@@ -272,12 +275,14 @@ const Magnes = (() => {
       q = (q / n) * e.r2 ** 2;
       const d2 = [0, ...Z.map((_, k) => sr2(D, (k + 1) * n, n))];
       const wz = g.w1 ** 2 + r1 - e.r1 ** 2; // po dużym uszkodzeniu blachy zmianie wpływu ciężarka też nie można ufać
-      const mie = new Float64Array(n);
-      for (const [i, j] of R.pary) {
-        const v = (MIESZANIE * (m[i] - m[j])) ** 2;
-        mie[i] += v;
-        mie[j] += v;
-      }
+      mie.fill(0);
+      Z.forEach((q2, k) => {
+        for (const [i, j] of R.pary[R.Qs.indexOf(q2.Q)]) {
+          const v = (MIESZANIE * (m[i] - m[j])) ** 2;
+          mie[(k + 1) * n + i] += v;
+          mie[(k + 1) * n + j] += v;
+        }
+      });
       for (let i = 0; i < N; i++) {
         const bi = (i / n) | 0,
           ti = i % n;
@@ -290,7 +295,7 @@ const Magnes = (() => {
           if (ti === tj) v += r1 * m[ti] ** 2 + q;
           if (bi === bj) {
             v += bi ? Z[bi - 1].C[ti * n + tj] + Z[bi - 1].Q.P[ti * n + tj] : pom.C[ti * n + tj];
-            if (i === j && bi) v += wz * D[i] ** 2 + g.w2 ** 2 * d2[bi] + mie[ti];
+            if (i === j && bi) v += wz * D[i] ** 2 + g.w2 ** 2 * d2[bi] + mie[i];
           }
           A[i * N + j] = v;
         }
