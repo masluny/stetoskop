@@ -3,6 +3,7 @@
 const Ansys = (() => {
   const RODZAJ = { 185: 'hex', 186: 'hex', 45: 'hex', 95: 'hex', 187: 'tet', 92: 'tet', 285: 'tet', 72: 'tet' };
   const KWADR = { 186: 1, 95: 1, 187: 1, 92: 1 };
+  const POWLOKI = { 181: 4, 281: 8 };
 
   /* Zdegenerowana kostka (powtórzone węzły) → graniastosłup, ostrosłup albo czworościan.
      Numeracja Ansysa: I J K L M N O P | Q R S T (dół) U V W X (góra) Y Z A B (pion). */
@@ -30,7 +31,9 @@ const Ansys = (() => {
       EL = [],
       ET = {},
       MP = {},
+      SEK = {},
       pominiete = {};
+    let sek = null;
     const mp = (m, wl, v) => {
       if (isFinite(v)) (MP[m] ??= {})[wl.toUpperCase()] ??= v; // pierwsza podana temperatura
     };
@@ -39,6 +42,11 @@ const Ansys = (() => {
       const p = l.split(',').map((s) => s.trim());
       const n = p[0].toUpperCase();
       if (n === 'ET') ET[+p[1]] = +/\d+$/.exec(p[2])[0];
+      else if (n === 'SECTYPE') sek = SEK[+p[1]] = { rodz: (p[2] || '').toUpperCase(), w: [] };
+      else if (n === 'SECDATA' && sek && sek.rodz === 'SHELL') sek.w.push(Number(p[1]));
+      else if (n === 'SECBLOCK' && sek && sek.rodz === 'SHELL')
+        for (let k = 0; k < +p[1]; k++) sek.w.push(Number(linie[++i].split(',')[0]));
+      else if (n === 'SECOFFSET' && sek) sek.of = (p[1] || 'MID').toUpperCase();
       else if (n === 'MP') mp(+p[2], p[1], Number(p[3]));
       else if (n === 'MPDATA') {
         const o = /^R/i.test(p[1]) ? 2 : 1; // MPDATA,R5.0, 1,EX  ,  mat, start, wartości
@@ -69,7 +77,7 @@ const Ansys = (() => {
           const ile = r[8];
           let w = r.slice(11);
           while (w.length < ile && i + 1 < linie.length) w = w.concat(wiersz(linie[++i]));
-          EL.push({ mat: r[0], et: r[1], w: w.slice(0, ile) });
+          EL.push({ mat: r[0], et: r[1], sek: r[3], w: w.slice(0, ile) });
         }
       }
     }
@@ -80,6 +88,39 @@ const Ansys = (() => {
     for (const e of EL) {
       const t = ET[e.et];
       const rodz = RODZAJ[t];
+      const material = () => {
+        if (materialy[e.mat]) return;
+        const m = MP[e.mat];
+        if (!m || !m.EX) throw Error(`Brak modułu Younga dla materiału ${e.mat} (MP,EX).`);
+        if (m.EY && Math.abs(m.EY / m.EX - 1) > 1e-6) throw Error('Obsługiwane są tylko materiały izotropowe.');
+        materialy[e.mat] = { E: m.EX, nu: m.NUXY ?? m.PRXY ?? 0.3, rho: m.DENS || 0 };
+      };
+      const nrW = (v) => {
+        if (!v) return -1; // brak węzła na środku krawędzi
+        if (!uzyte.has(v)) uzyte.set(v, uzyte.size);
+        return uzyte.get(v);
+      };
+      if (POWLOKI[t]) {
+        const s = SEK[e.sek];
+        if (!s || !(s.w[0] > 0))
+          throw Error(`Powłoka SHELL${t}: brak grubości (SECTYPE,SHELL i SECDATA) dla sekcji ${e.sek}.`);
+        if (s.w.length > 1)
+          throw Error('Kompozyt warstwowy (kilka warstw w SECDATA). Stetoskop zna tylko jednorodne blachy.');
+        const [I, J, K, L, M, N, O, P] = e.w;
+        const tr = K === L;
+        const w =
+          POWLOKI[t] === 4 || !M ? (tr ? [I, J, K] : [I, J, K, L]) : tr ? [I, J, K, M, N, P] : [I, J, K, L, M, N, O, P];
+        material();
+        const h = s.w[0];
+        elementy.push({
+          typ: 'pow' + w.length,
+          mat: String(e.mat),
+          w: Int32Array.from(w, nrW),
+          h,
+          z0: { TOP: -h / 2, BOT: h / 2 }[s.of] || 0,
+        });
+        continue;
+      }
       if (!rodz) {
         pominiete[t] = (pominiete[t] || 0) + 1;
         continue;
@@ -89,24 +130,17 @@ const Ansys = (() => {
         rodz === 'tet' && e.w.length !== 8 && e.w.length !== 20
           ? ['tet' + (kw ? 10 : 4), e.w.slice(0, kw ? 10 : 4)]
           : rozplacz([...e.w, ...Array(Math.max(0, (kw ? 20 : 8) - e.w.length)).fill(0)], kw);
-      if (!materialy[e.mat]) {
-        const m = MP[e.mat];
-        if (!m || !m.EX) throw Error(`Brak modułu Younga dla materiału ${e.mat} (MP,EX).`);
-        if (m.EY && Math.abs(m.EY / m.EX - 1) > 1e-6) throw Error('Obsługiwane są tylko materiały izotropowe.');
-        materialy[e.mat] = { E: m.EX, nu: m.NUXY ?? m.PRXY ?? 0.3, rho: m.DENS || 0 };
-      }
+      material();
       elementy.push({
         typ,
         mat: String(e.mat),
-        w: Int32Array.from(w, (v) => {
-          if (!v) return -1; // brak węzła na środku krawędzi
-          if (!uzyte.has(v)) uzyte.set(v, uzyte.size);
-          return uzyte.get(v);
-        }),
+        w: Int32Array.from(w, nrW),
       });
     }
     if (!elementy.length)
-      throw Error('W pliku CDB nie ma obsługiwanych elementów bryłowych (SOLID185, 186, 187, 285, 45, 92, 95).');
+      throw Error(
+        'W pliku CDB nie ma obsługiwanych elementów: brył SOLID185, 186, 187, 285, 45, 92, 95 ani powłok SHELL181 i 281.',
+      );
     const nr = Int32Array.from(uzyte.keys());
     const X = new Float64Array(3 * nr.length);
     nr.forEach((id, i) => {
@@ -118,7 +152,12 @@ const Ansys = (() => {
     });
     const P = {};
     for (const [t, k] of Object.entries(pominiete)) P['typ ' + t] = k;
-    return { format: 'Ansys', X, nr, elementy, materialy, pominiete: P, uwagi: [] };
+    const uwagi = elementy.some((e) => e.h)
+      ? [
+          'Odczyt powłok z Ansysa powstał z dokumentacji i nie był sprawdzony na prawdziwym pliku. Patrz na zgodność plików.',
+        ]
+      : [];
+    return { format: 'Ansys', X, nr, elementy, materialy, pominiete: P, uwagi };
   }
 
   function rst(bufor) {
@@ -155,6 +194,8 @@ const Ansys = (() => {
     const tim = rekord(wsk(11)).R;
     const ix = [1, 2, 3].map((d) => dof.indexOf(d));
     if (ix.includes(-1)) throw Error('W pliku RST brakuje przemieszczeń UX, UY, UZ.');
+    const ir = [4, 5, 6].map((d) => dof.indexOf(d)),
+      obroty = !ir.includes(-1);
     const T = [];
     for (let s = 0; s < nsets; s++) {
       const baza = (dsi[s] >>> 0) + (dsi[resmax + s] >>> 0) * 2 ** 32;
@@ -166,15 +207,20 @@ const Ansys = (() => {
       if (w > nnod) w = nnod;
       if (w < nnod) kto = rekord(a.nast).R; // zapisano tylko część węzłów
       const nr = new Int32Array(w),
-        u = new Float64Array(3 * w);
+        u = new Float64Array(3 * w),
+        r = obroty ? new Float64Array(3 * w) : null;
       for (let i = 0; i < w; i++) {
         nr[i] = nod[kto ? kto[i] - 1 : i];
         for (let c = 0; c < 3; c++) {
           const v = a.R[i * ile + ix[c]];
           u[3 * i + c] = Math.abs(v) > 1e90 ? 0 : v;
+          if (r) {
+            const q = a.R[i * ile + ir[c]];
+            r[3 * i + c] = Math.abs(q) > 1e90 ? 0 : q;
+          }
         }
       }
-      T.push({ n: s + 1, f: tim[s], nr, u });
+      T.push({ n: s + 1, f: tim[s], nr, u, ...(r ? { r } : null) });
     }
     if (!T.length) throw Error('W pliku RST nie ma żadnej postaci drgań.');
     return T;

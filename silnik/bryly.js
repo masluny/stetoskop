@@ -2,6 +2,7 @@
    Przy okazji sprawdza plik: energia odkształcenia i kinetyczna muszą dać tę samą częstotliwość, którą podał solwer.
    Zły układ jednostek, pominięte elementy albo pomylone pliki wychodzą tu od razu. */
 const Bryly = (() => {
+  const Ci = typeof Cienkie !== 'undefined' ? Cienkie : require('./cienkie.js');
   const { PI, sqrt, abs, min, max, hypot, floor, ceil } = Math;
 
   // ───────── funkcje kształtu: jednomiany x^a y^b z^c (1−z)^d, współczynniki z warunku N_i(węzeł_j) = δ_ij ─────────
@@ -364,6 +365,12 @@ const Bryly = (() => {
     model.nr.forEach((id, i) => gdzie.set(id, i));
     // przemieszczenia w kolejności węzłów modelu, mody obok siebie
     const U = new Float64Array(nw * 3 * nm);
+    const cienkie = model.elementy.some((e) => Ci.powloka(e.typ) || Ci.belka(e.typ));
+    if (cienkie && !(drgania[0].r && drgania[0].r.length))
+      throw Error(
+        'Model ma powłoki albo belki, a plik wyników nie ma obrotów węzłów. Zapisz wszystkie sześć stopni swobody.',
+      );
+    const Ob = cienkie || (model.masy && model.masy.length) ? new Float64Array(nw * 3 * nm) : null;
     drgania.forEach((t, k) => {
       let ile = 0;
       t.nr.forEach((id, i) => {
@@ -371,6 +378,7 @@ const Bryly = (() => {
         if (w === undefined) return;
         ile++;
         for (let c = 0; c < 3; c++) U[(w * 3 + c) * nm + k] = t.u[3 * i + c];
+        if (Ob && t.r) for (let c = 0; c < 3; c++) Ob[(w * 3 + c) * nm + k] = t.r[3 * i + c];
       });
       if (ile < nw * 0.5)
         throw Error(
@@ -378,6 +386,7 @@ const Bryly = (() => {
         );
       if (ile < nw && k === 0) uzupelnij(model, U, nm, t, gdzie);
     });
+    if (cienkie) Ci.poprawObroty(model, U, Ob, nm);
     const S = new Float64Array(nw * 6 * nm),
       waga = new Float64Array(nw);
     const en = new Float64Array(nm),
@@ -390,9 +399,45 @@ const Bryly = (() => {
     const napG = new Float64Array(8 * 6 * nm);
     let zle = 0;
     const Vel = new Float64Array(model.elementy.length);
+    // siły w powłokach i belkach: [element: początek w Sc]
+    let Sc = null,
+      og = null,
+      pole = 0,
+      Vb = 0,
+      masaD = 0;
+    if (cienkie) {
+      og = new Int32Array(model.elementy.length);
+      let d = 0;
+      model.elementy.forEach((el, i) => {
+        og[i] = d;
+        d += Ci.powloka(el.typ) ? Ci.OPIS[el.typ].G.length * 12 * nm : Ci.belka(el.typ) ? 6 * nm : 0;
+      });
+      Sc = new Float32Array(d);
+    }
+    const r = cienkie ? new Float64Array(24 * nm) : null;
     model.elementy.forEach((el, ie) => {
-      const T = typ(el.typ);
       const m = model.materialy[el.mat];
+      if (cienkie && (Ci.powloka(el.typ) || Ci.belka(el.typ))) {
+        if (!m || !(m.E > 0) || !(m.nu >= 0 && m.nu < 0.4999))
+          throw Error(`Materiał ${el.mat}: brak poprawnego modułu Younga albo liczby Poissona.`);
+        el.w.forEach((v, i) => {
+          for (let c = 0; c < 3; c++) x[3 * i + c] = model.X[3 * v + c];
+          for (let q = 0; q < 3 * nm; q++) {
+            u[i * 3 * nm + q] = U[v * 3 * nm + q];
+            r[i * 3 * nm + q] = Ob[v * 3 * nm + q];
+          }
+        });
+        const s = new Float64Array(Ci.powloka(el.typ) ? 48 * nm : 6 * nm);
+        const w = (Ci.powloka(el.typ) ? Ci.elPowloki : Ci.elBelki)(el, m, x, u, r, nm, en, mas, masR, s);
+        Sc.set(s.subarray(0, (og[ie + 1] ?? Sc.length) - og[ie]), og[ie]);
+        V += w.V;
+        Vel[ie] = w.V;
+        masa += w.V * m.rho;
+        masaD += w.masa - w.V * m.rho;
+        pole += w.pole || 0;
+        return;
+      }
+      const T = typ(el.typ);
       if (!m || !(m.E > 0) || !(m.nu >= 0 && m.nu < 0.4999))
         throw Error(`Materiał ${el.mat}: brak poprawnego modułu Younga albo liczby Poissona.`);
       if (!(m.rho > 0)) throw Error(`Materiał ${el.mat} nie ma gęstości. Bez niej nie da się policzyć drgań.`);
@@ -463,6 +508,7 @@ const Bryly = (() => {
         masR[k] += (s * ve * m.rho) / T.n;
       }
       V += ve;
+      Vb += ve;
       Vel[ie] = ve;
       masa += ve * m.rho;
       // naprężenia w węzłach: średnia z elementów ważona objętością
@@ -482,6 +528,29 @@ const Bryly = (() => {
         for (let j = 0; j < 6 * nm; j++) S[v * 6 * nm + j] += (ve * (nar[a][j] + nar[b][j])) / 2;
       }
     });
+    for (const q of model.masy || []) {
+      masaD += q.m;
+      for (let k = 0; k < nm; k++) {
+        const [a, b, c] = [0, 1, 2].map((i) => U[(q.w * 3 + i) * nm + k]),
+          [d, e, f] = [0, 1, 2].map((i) => Ob[(q.w * 3 + i) * nm + k]);
+        const v =
+          q.m *
+          ((a + e * q.x[2] - f * q.x[1]) ** 2 +
+            (b + f * q.x[0] - d * q.x[2]) ** 2 +
+            (c + d * q.x[1] - e * q.x[0]) ** 2);
+        mas[k] += v;
+        masR[k] += v;
+      }
+    }
+    for (const q of model.sprezyny || [])
+      for (let k = 0; k < nm; k++) {
+        const [a, b] = q.kon.map((p) =>
+          p ? [0, 1, 2].reduce((s, c) => s + p.d[c] * (p.c < 3 ? U : Ob || U)[(p.w * 3 + c) * nm + k], 0) : 0,
+        );
+        en[k] += q.k * (a - b) ** 2;
+      }
+    if (!(masa > 0))
+      throw Error(`Materiał ${model.elementy[0].mat} nie ma gęstości. Bez niej nie da się policzyć drgań.`);
     if (zle > model.elementy.length * 0.02)
       throw Error(`Siatka ma ${zle} odwróconych elementów. Sprawdź kolejność węzłów.`);
     for (let i = 0; i < nw; i++) for (let j = 0; j < 6 * nm; j++) S[i * 6 * nm + j] /= waga[i] || 1;
@@ -492,6 +561,7 @@ const Bryly = (() => {
       const s = 1 / sqrt(mas[k]);
       for (let i = 0; i < nw * 3; i++) U[i * nm + k] *= s;
       for (let i = 0; i < nw * 6; i++) S[i * nm + k] *= s;
+      if (Sc) for (let i = k; i < Sc.length; i += nm) Sc[i] *= s;
     }
     const lam = Float64Array.from(f, (v) => (2 * PI * v) ** 2);
     return {
@@ -502,7 +572,10 @@ const Bryly = (() => {
       U,
       S,
       V,
-      masa,
+      Vb,
+      pole,
+      cienkie: cienkie ? { nm, Sc, og } : null,
+      masa: masa + masaD,
       Vel,
       kontrola,
       E: srednia(model, Vel, 'E'),
@@ -557,7 +630,7 @@ const Bryly = (() => {
     t.nr.forEach((id) => gdzie.has(id) && (jest[gdzie.get(id)] = 1));
     let brak = 0;
     for (const el of model.elementy) {
-      const T = typ(el.typ);
+      const T = Ci.powloka(el.typ) || Ci.belka(el.typ) ? { nn: 99 } : typ(el.typ);
       el.w.forEach((v, i) => {
         if (v < 0 || jest[v]) return;
         if (i < T.nn) brak++;
@@ -628,6 +701,7 @@ const Bryly = (() => {
   function powierzchnia(model) {
     const M = new Map();
     model.elementy.forEach((el, e) => {
+      if (!NAR[el.typ.slice(0, 3)]) return; // powłoki i belki rysuje podglad.js
       const T = typ(el.typ);
       SC[T.r].forEach((s, k) => {
         const w = s.map((i) => el.w[i]);
@@ -684,10 +758,12 @@ const Bryly = (() => {
     const X = model.X,
       nE = model.elementy.length;
     const B = new Float64Array(6 * nE);
+    const bryla = model.elementy.map((el) => !!NAR[el.typ.slice(0, 3)]);
     const lo = [Infinity, Infinity, Infinity],
       hi = [-Infinity, -Infinity, -Infinity];
     let sr = 0;
     model.elementy.forEach((el, e) => {
+      if (!bryla[e]) return;
       for (let c = 0; c < 3; c++) {
         let a = Infinity,
           b = -Infinity;
@@ -709,7 +785,7 @@ const Bryly = (() => {
     const eps = kr * 0.02;
     const ix = (v, c) => max(0, min(N[c] - 1, floor((v - lo[c]) / kr)));
     for (let e = 0; e < nE; e++)
-      for (let i = ix(B[6 * e] - eps, 0); i <= ix(B[6 * e + 3] + eps, 0); i++)
+      for (let i = bryla[e] ? ix(B[6 * e] - eps, 0) : Infinity; i <= ix(B[6 * e + 3] + eps, 0); i++)
         for (let j = ix(B[6 * e + 1] - eps, 1); j <= ix(B[6 * e + 4] + eps, 1); j++)
           for (let k = ix(B[6 * e + 2] - eps, 2); k <= ix(B[6 * e + 5] + eps, 2); k++)
             kom[(i * N[1] + j) * N[2] + k].push(e);

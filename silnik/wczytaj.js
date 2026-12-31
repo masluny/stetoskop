@@ -74,7 +74,9 @@ const Wczytaj = (() => {
       };
     }
     if (m[0].r === 'ansys') return { model: A.cdb(t), drgania: A.rst(wyn.bufor), pliki: [m[0].nazwa, wyn.nazwa] };
-    return { model: C.inp(t, dolacz), drgania: C.frd(napis(wyn.bufor)), pliki: [m[0].nazwa, wyn.nazwa] };
+    const model = C.inp(t, dolacz),
+      f = napis(wyn.bufor);
+    return { model, drgania: C.zloz(model, C.frd(f), f), pliki: [m[0].nazwa, wyn.nazwa] };
   }
 
   /* Plik nie mówi, w jakich jest jednostkach. Zdradza to moduł Younga razem z gęstością:
@@ -92,7 +94,14 @@ const Wczytaj = (() => {
     const m = B.model;
     const typy = {};
     m.elementy.forEach((e) => (typy[e.typ] = (typy[e.typ] || 0) + 1));
-    const NAZWY = { tet: 'czworościany', hex: 'kostki', pri: 'graniastosłupy', pir: 'ostrosłupy' };
+    const NAZWY = {
+      tet: 'czworościany',
+      hex: 'kostki',
+      pri: 'graniastosłupy',
+      pir: 'ostrosłupy',
+      pow: 'powłoki',
+      bel: 'belki',
+    };
     const k = B.kontrola;
     const W = [];
     const sprezyste = k.mody.filter((q) => !q.sztywny);
@@ -103,7 +112,7 @@ const Wczytaj = (() => {
     );
     if (j.wM)
       W.push(
-        `Masa ${cyfry(B.masa * (j.dl === 'mm' ? 1000 : j.dl === 'cala' ? 175.127 : 1))} kg, objętość ${cyfry(B.V * j.wM ** 3 * 1e6)} cm³, jednostka długości w pliku: ${j.dl === 'cala' ? 'cal' : j.dl}`,
+        `Masa ${cyfry(B.masa * (j.dl === 'mm' ? 1000 : j.dl === 'cala' ? 175.127 : 1))} kg, objętość ${cyfry(B.V * j.wM ** 3 * 1e6)} cm³${m.format === 'Płaskownik' ? '' : `, jednostka długości w pliku: ${j.dl === 'cala' ? 'cal' : j.dl}`}`,
       );
     W.push(
       `Drgania: ${sprezyste.length} tonów od ${cyfry(sprezyste[0]?.f ?? 0, 4)} do ${cyfry(sprezyste[sprezyste.length - 1]?.f ?? 0, 4)} Hz, ${k.sztywne === 6 ? 'część swobodna' : k.sztywne ? `ruchów bez odkształcenia: ${k.sztywne}` : 'część zamocowana'}`,
@@ -120,6 +129,8 @@ const Wczytaj = (() => {
             .join(', ') +
           '.',
       );
+    if (B.cienkie && B.pole > 0 && m.elementy.some((e) => e.h && B.pole > 0 && e.h > 0.1 * Math.sqrt(B.pole)))
+      uw.push('Blacha jest gruba w porównaniu z rozmiarem części. Dokładniejszy będzie model z brył.');
     if (typy.tet4)
       uw.push('Czworościany 4-węzłowe są mało dokładne przy zginaniu. Lepsza będzie siatka z 10-węzłowych.');
     if (sprezyste.length < 12)

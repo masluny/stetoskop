@@ -1,5 +1,5 @@
 /* Ocena szukania uszkodzeń w obcym modelu. node ocena-obcy.js zestaw część [zdrowych] [zapisz]
-   zestaw: kal (wspornik, plyta) albo test (korbowod, dzwignia, wal; otwierany raz, warunki w PROGI.md) */
+   zestaw: kal albo test (otwierany raz, warunki w PROGI.md); podział części na rodziny w obce.js */
 const fs = require('fs');
 const S = require('./obce.js');
 const W = require('../silnik/wnioski.js');
@@ -8,6 +8,7 @@ const [zest, cz, zdrowych = '1000'] = process.argv.slice(2);
 const blad = S.czyt('blad-obcy');
 const POZ = fs.existsSync(S.K + '/dane/przedzialy-obcy.json') ? S.czyt('przedzialy-obcy') : {};
 const PROG = 3;
+const PR = S.rodzina(cz).p; // przyrostek rodziny w kluczach błędu i przedziałów
 const t0 = Date.now();
 const { M, T, fm } = S.wczytaj(cz);
 const n = S.ile;
@@ -21,6 +22,7 @@ function szybkie(tab, C) {
     st = new Float64Array(N),
     typy = {};
   og.H.forEach((h) => (typy[h.typ] = (typy[h.typ] || 0) + 1));
+  const bl = (h) => blad[og.H[h].bl || og.H[h].typ];
   const A = new Float64Array(n * n);
   const wpisz = (L, o, h, ile) => {
     let d = 0,
@@ -30,12 +32,14 @@ function szybkie(tab, C) {
     st[h] = d - log(ile * Object.keys(typy).length);
   };
   for (let h = 0; h < N; h++) {
-    const e = blad[og.H[h].typ],
+    const e = bl(h),
       m = Array.from({ length: n }, (_, i) => e.b * og.mu[h * n + i]);
-    const q = (m.reduce((a, v) => a + v * v, 0) / n) * e.r2 ** 2;
+    const m2 = m.reduce((a, v) => a + v * v, 0) / n,
+      q = m2 * e.r2 ** 2,
+      r1 = e.r1 ** 2 + (e.r3 || 0) ** 2 * m2;
     for (let i = 0; i < n; i++) {
       for (let j = 0; j <= i; j++) A[i * n + j] = C[i * n + j] + e.tau ** 2 * m[i] * m[j];
-      A[i * n + i] += (e.r1 * m[i]) ** 2 + q;
+      A[i * n + i] += r1 * m[i] ** 2 + q;
     }
     wpisz(W.chol(A, n), (h * n * (n + 1)) / 2, h, typy[og.H[h].typ]);
   }
@@ -45,7 +49,7 @@ function szybkie(tab, C) {
     let mx = -Infinity;
     const ll = new Float64Array(N);
     for (let h = 0; h < N; h++) {
-      const b = blad[og.H[h].typ].b;
+      const b = bl(h).b;
       let p = (h * n * (n + 1)) / 2,
         q = 0;
       for (let i = 0; i < n; i++) {
@@ -76,9 +80,14 @@ const zdr = Array.from({ length: +zdrowych }, (_, i) => lnB(S.pomiar(f1, f1, ZIA
   if (Math.abs(a - b) > 1e-6) throw Error('szybkie ln B się nie zgadza: ' + a + ' ' + b);
 }
 const wyn = P0.map((c, i) => {
-  const d = S.O.dopasuj(fm, c.zdrowy.slice(0, n));
-  const tab = d.p.every((v, k) => v === p0[k]) ? tab0 : S.O.wybierz(T, d.p);
-  const o = S.O.ocen(tab, S.pomiar(c.zdrowy, c.uszkodzony, ZIARNO + 5e5 + i), blad, W);
+  const { t: tab, o } = S.O.przypisz(
+    T,
+    fm,
+    c.zdrowy.slice(0, n),
+    S.pomiar(c.zdrowy, c.uszkodzony, ZIARNO + 5e5 + i),
+    blad,
+    W,
+  );
   const Q = c.miejsce.map((v) => v / T.skala);
   const v = S.wielkosc(c) / T.skala;
   const r = { typ: c.typ, ziarno: c.ziarno, a: v / T.L, lB: o.lB, wykryte: o.lB > PROG, typy: o.typy };
@@ -92,7 +101,7 @@ const wyn = P0.map((c, i) => {
     .map((q) => q[1]);
   const mp = prawdziwe.length ? max(...prawdziwe.map((k) => masa[k])) : 0;
   r.sM = [...masa].reduce((s, q) => s + (q > mp ? q : 0), 0);
-  const poz = POZ[c.typ] || { miejsce: 0.9, wielkosc: 0.9 };
+  const poz = POZ[c.typ + PR] || { miejsce: 0.9, wielkosc: 0.9 };
   const pl = S.O.plamy(masa, tab, poz.miejsce);
   r.w90 = r.sM < poz.miejsce;
   r.obszar = pl.zbior.length / T.miejsca.length;
@@ -126,6 +135,7 @@ console.log(
 for (const t of ['pekniecie', 'ubytek']) {
   const A = wyn.filter((w) => w.typ === t),
     D = A.filter((w) => w.wykryte);
+  if (!A.length) continue;
   console.log(
     ` ${t}: wykryte ${pr(D.length, A.length)} | rodzaj ${pr(D.filter((w) => w.naj === t).length, D.length)} | miejsce w obszarze ${pr(D.filter((w) => w.w90).length, D.length)}, obszar ${(100 * med(D.map((w) => w.obszar))).toFixed(1)}% powierzchni, plam ${med(D.map((w) => w.plam))}, błąd ${(100 * med(D.map((w) => w.bl1))).toFixed(0)}% L, z 3 plam ${(100 * med(D.map((w) => w.bl3))).toFixed(0)}% L | wielkość ${pr(D.filter((w) => w.wQ).length, D.length)}`,
   );

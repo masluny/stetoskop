@@ -21,11 +21,21 @@ const MODEL = {
   korbowod: 'korbowod-tet10',
   dzwignia: 'dzwignia-hex8',
   wal: 'wal-penta15',
+  panel: 'panel-quad',
+  ceownik: 'ceownik-tri',
+  kadlub: 'kadlub-quad',
+  skrzynka: 'skrzynka-quad',
+  wirnik: 'wirnik-tri',
+  rama: 'rama-bar',
+  stojak: 'stojak-bar',
 };
 function baza(nazwa) {
   const f = `${K}/dane/modele/${MODEL[nazwa] || nazwa}`;
   return fs.existsSync(f + '.bdf')
-    ? B.przygotuj(N.bdf(tekst(f + '.bdf')), N.op2(bufor(f + '.op2')))
+    ? (() => {
+        const m = N.bdf(tekst(f + '.bdf'));
+        return B.przygotuj(m, N.obroc(m, N.op2(bufor(f + '.op2'))));
+      })()
     : B.przygotuj(C.inp(tekst(f + '.inp')), C.frd(tekst(f + '.frd')));
 }
 const ile = 10; // tonów w pomiarze
@@ -35,6 +45,7 @@ function wczytaj(nazwa) {
     .createHash('sha1')
     .update(tekst(`${K}/silnik/obcy.js`).split('function dopasuj(')[0])
     .update(tekst(`${K}/silnik/bryly.js`))
+    .update(tekst(`${K}/silnik/cienkie.js`))
     .update(tekst(`${K}/silnik/model.js`))
     .update(MODEL[nazwa] || nazwa)
     .digest('hex')
@@ -49,13 +60,25 @@ function wczytaj(nazwa) {
     T = O.hipotezy(M);
     fs.mkdirSync(kat, { recursive: true });
     fs.writeFileSync(pl + '.bin', Buffer.from(T.mu.buffer));
-    fs.writeFileSync(pl + '.json', JSON.stringify({ ...T, mu: null }));
+    fs.writeFileSync(pl + '.json', JSON.stringify({ ...T, mu: null, bud: undefined }));
   }
+  T.bud ??= O.budowa(M);
   // jednostka długości modelu w metrach (modele Nastrana są w milimetrach)
   T.skala = M.E > 1e9 ? 1 : 1e-3;
   return { M, T, fm: O.tonyModelu(M, T) };
 }
-const wielkosc = (c) => (c.typ === 'pekniecie' ? sqrt((2 * c.A) / PI) : Math.cbrt((3 * c.V) / 2 / PI));
+// belka: głębokość szczeliny; blacha: długość szczeliny albo promień koła, z którego ubyła połowa grubości; bryła: promień półkola albo półkuli
+const wielkosc = (c) =>
+  c.dlugosc ??
+  c.glebokosc ??
+  (c.typ === 'pekniecie' ? sqrt((2 * c.A) / PI) : c.h ? sqrt((2 * c.V) / PI / c.h) : Math.cbrt((3 * c.V) / 2 / PI));
+// rodziny części: osobny błąd modelu i osobne poziomy przedziałów (przyrostek klucza w dane/blad-obcy.json)
+const RODZINY = {
+  bryla: { kal: ['wspornik', 'plyta'], test: ['korbowod', 'dzwignia', 'wal'], p: '', potega: 3 },
+  blacha: { kal: ['panel', 'ceownik'], test: ['kadlub', 'skrzynka', 'wirnik'], p: 'P', potega: 2 },
+  belka: { kal: ['rama'], test: ['stojak'], p: 'B', potega: 2 },
+};
+const rodzina = (cz) => Object.values(RODZINY).find((r) => [...r.kal, ...r.test].includes(cz));
 /* Pomiar w laboratorium: 5 sesji zdrowych, 3 bieżące, błąd jednego tonu 0,01%,
    do tego wspólne przesunięcie z niedokładnie odjętej temperatury 0,005%. */
 const SZUM = +process.env.SZUM || 1e-4;
@@ -73,4 +96,4 @@ function pomiar(f0, f1, ziarno, n = ile) {
 }
 const odl = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const czyt = (f) => JSON.parse(tekst(`${K}/dane/${f}.json`));
-module.exports = { baza, wczytaj, pomiar, wielkosc, odl, czyt, ile, MODEL, SZUM, K, B, O, max };
+module.exports = { RODZINY, rodzina, baza, wczytaj, pomiar, wielkosc, odl, czyt, ile, MODEL, SZUM, K, B, O, max };

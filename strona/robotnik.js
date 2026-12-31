@@ -16,12 +16,16 @@ importScripts(
   '../silnik/nastran.js',
   '../silnik/ansys.js',
   '../silnik/calculix.js',
+  '../silnik/cienkie.js',
   '../silnik/bryly.js',
+  '../silnik/magnes.js',
   '../silnik/obcy.js',
   '../silnik/obcy-dane.js',
   '../silnik/tony.js',
   '../silnik/wczytaj.js',
   '../silnik/podglad.js',
+  '../silnik/plaskownik.js',
+  '../silnik/nagrania.js',
 );
 const { log, sqrt, abs, max, min, PI, floor, round } = Math,
   ST = {},
@@ -623,9 +627,12 @@ async function monitoring({ dane, zdroweDo }) {
 let kolejka = Promise.resolve();
 // ───────── własny model ─────────
 let WL = null;
-async function wlasnyModel({ pliki, przyklad }, id) {
+// przykłady: nazwa → nazwy, pod którymi czytniki rozpoznają format
+const PRZYKLADY = { korbowod: ['korbowod.inp', 'korbowod.frd'], skrzynka: ['skrzynka.inp', 'skrzynka.frd'] };
+async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
   if (przyklad) {
-    const nazwy = ['korbowod-model.txt', 'korbowod-drgania.txt', 'korbowod-tony.txt'];
+    const jakie = PRZYKLADY[przyklad];
+    const nazwy = ['model', 'drgania', 'tony'].map((k) => `${przyklad}-${k}.txt`);
     const B = await Promise.all(
       nazwy.map((n) =>
         fetch('dane/przyklad/' + n).then((r) => {
@@ -634,19 +641,18 @@ async function wlasnyModel({ pliki, przyklad }, id) {
         }),
       ),
     );
-    pliki = ['korbowod.inp', 'korbowod.frd'].map((nazwa, i) => ({ nazwa, bufor: B[i] }));
+    pliki = jakie.map((nazwa, i) => ({ nazwa, bufor: B[i] }));
     przyklad = new TextDecoder().decode(B[2]);
   }
   WL = null;
-  const w = Wczytaj.pliki(pliki, null);
+  const w = plaskownik ? Plaskownik.zrob(plaskownik) : Wczytaj.pliki(pliki, null);
   const B = Bryly.przygotuj(w.model, w.drgania);
   const j = Wczytaj.jednostki(B);
   const opis = Wczytaj.opis(B, j);
   if (opis.blad) throw Error(opis.blad);
-  B.pow = Bryly.powierzchnia(w.model);
-  const L = Math.cbrt(B.V);
-  const G = Podglad.siatka(B, 0.11 * L);
-  WL = { B, j, G, nr: id };
+  // gęstość rysunku: ok. 9 podziałów na wymiar zastępczy części
+  const G = Podglad.siatka(B, B.pole > 0 ? 0.035 * sqrt(B.pole) : 0.11 * Math.cbrt(B.V));
+  WL = { B, j, G, opis, nr: id };
   const wymiary = [0, 1, 2].map((c) => {
     let a = Infinity,
       b = -Infinity;
@@ -665,16 +671,59 @@ async function wlasnyModel({ pliki, przyklad }, id) {
     csv: przyklad || null,
   };
 }
-function wlasneBadanie({ csv, blad, zdroweDo }, id) {
+const wlasnaTablica = (id, udzial = 1) => {
+  if (!WL) throw Error('Najpierw wczytaj model.');
+  if (!WL.tab) WL.tab = Obcy.hipotezy(WL.B, {}, (v) => postMessage({ id, postep: udzial * v }));
+  return WL.tab;
+};
+// gdzie przykleić ciężarki na zdrowej części
+function wlasnyPlan({ blad }, id) {
+  const kg = Obcy.KILOGRAMY[(WL || {}).j?.dl];
+  if (WL && !kg) throw Error('Nie znam jednostek tego modelu, więc nie dobiorę ciężarka.');
+  const tab = wlasnaTablica(id, 0.5);
+  const p = Magnes.plan(WL.B, tab, ObcyDane, Wnioski, Obcy, { kg, wM: WL.j.wM, blad }, (v) =>
+    postMessage({ id, postep: 0.5 + 0.5 * v }),
+  );
+  const { G } = WL;
+  return {
+    gramy: p.gramy,
+    punkty: p.punkty.map((q) => ({ wezel: q.nr, p: q.p, n: q.n, ekran: q.p.map((v, c) => (v - G.sr[c]) * G.s) })),
+    bez: p.bez,
+    z: p.z,
+  };
+}
+// nagrania → tony.csv; dźwięk zdekodowała już strona
+function wlasneNagrania({ sesje, gramy }, id) {
+  if (!WL) throw Error('Najpierw wczytaj model.');
+  const tony = WL.opis.tony.slice(0, 14);
+  const S = sesje.map((s, i) => {
+    const o = Nagrania.zNazwy(s.nazwa);
+    const w = Nagrania.sesja(s.x, s.fs, tony);
+    postMessage({ id, postep: (i + 1) / sesje.length });
+    if (w.stuk < 3) throw Error(`${s.nazwa}: słychać tylko ${w.stuk} stuknięć. Nagraj 8–12, co ok. 2 sekundy.`);
+    return { ...o, ...w };
+  });
+  let zMasa = null;
+  if (S.some((s) => s.ciezarek)) {
+    if (!(gramy > 0)) throw Error('W nazwach plików są ciężarki. Podaj ich masę w polu „Masa jednego”.');
+    const tab = wlasnaTablica(id),
+      nr = tony.map((_, i) => i),
+      m = gramy / 1000 / Obcy.KILOGRAMY[WL.j.dl];
+    zMasa = (w) => {
+      const pkt = w.map((n) => Magnes.zNumeru(WL.B, tab, n));
+      return Magnes.przygotuj(WL.B, tab.bud, tab, pkt, m, Magnes.USTAWIENIE / WL.j.wM, nr).f;
+    };
+  }
+  return { ...Nagrania.tabela(S, tony, zMasa), stuk: S.map((s) => s.stuk) };
+}
+function wlasneBadanie({ csv, blad, zdroweDo, gramy }, id) {
   if (!WL) throw Error('Najpierw wczytaj model.');
   const P = Tony.wczytaj(csv, { blad, zdroweDo });
-  if (!WL.tab) WL.tab = Obcy.hipotezy(WL.B, {}, (v) => postMessage({ id, postep: v }));
-  const r = Obcy.zbadaj(WL.B, WL.tab, P, ObcyDane, Wnioski, WL.j);
-  const { G, tab, j } = WL;
+  const r = Obcy.zbadaj(WL.B, wlasnaTablica(id), P, ObcyDane, Wnioski, WL.j, { gramy });
+  const { G, tab } = WL;
   if (r.masa) {
     r.H = Podglad.barwa(G, tab, r.masa, r.obszar);
     r.powierzchnia = r.obszar.length / tab.miejsca.length;
-    r.wielkoscOpis = ['od', 'srodek', 'doo'].map((k) => Wczytaj.dlug(r.wielkosc[k], j));
     r.plamy = r.plamy.map((s) => ({ ...s, ekran: s.p.map((v, c) => (v - G.sr[c]) * G.s) }));
     delete r.masa;
     delete r.obszar;
@@ -700,6 +749,8 @@ async function obsluz(e) {
     else if (typ === 'monitoring') o = await monitoring(dane);
     else if (typ === 'wlasny-model') o = await wlasnyModel(dane, id);
     else if (typ === 'wlasne-badanie') o = wlasneBadanie(dane, id);
+    else if (typ === 'wlasny-plan') o = wlasnyPlan(dane, id);
+    else if (typ === 'wlasne-nagrania') o = wlasneNagrania(dane, id);
     else if (typ === 'sluch') {
       const r = Sluch.analizuj(dane.x, dane.fs);
       o = { ile: r.listy.length, seria: r.seria };

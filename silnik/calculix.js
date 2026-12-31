@@ -1,4 +1,6 @@
-/* Odczyt modeli CalculiX-a: siatka z INP (ten sam zapis co w Abaqusie), drgania z FRD. */
+/* Odczyt modeli CalculiX-a: siatka z INP (ten sam zapis co w Abaqusie), drgania z FRD.
+   Powłoki S3…S8R CalculiX rozdmuchuje na cienkie bryły i takie wypisuje do FRD. Składamy je z powrotem:
+   przemieszczenie środka to średnia z góry i dołu, a obrót wynika z ich różnicy. */
 const Calculix = (() => {
   const ELEMENTY = {
     C3D4: 'tet4',
@@ -17,6 +19,7 @@ const Calculix = (() => {
     C3D5: 'pir5',
     C3D13: 'pir13',
   };
+  const POWLOKI = { S3: 'pow3', S4: 'pow4', S4R: 'pow4', S6: 'pow6', S8: 'pow8', S8R: 'pow8' };
   const ILE = (t) => +/\d+$/.exec(t)[0];
 
   function inp(tekst, dolacz) {
@@ -54,8 +57,15 @@ const Calculix = (() => {
           resztka = '';
           if (blok === 'MATERIAL') materialy[(mat = op.NAME.toUpperCase())] = {};
           else if (blok === 'SOLID SECTION') sekcje.push([op.ELSET.toUpperCase(), op.MATERIAL.toUpperCase()]);
-          else if (blok === 'INSTANCE') instancje++;
-          else if (blok === 'ELEMENT' && !ELEMENTY[op.TYPE.toUpperCase()]) pominiete[op.TYPE.toUpperCase()] = 0;
+          else if (blok === 'SHELL SECTION') {
+            if ('COMPOSITE' in op)
+              throw Error('Kompozyt warstwowy (*Shell Section, Composite). Stetoskop zna tylko jednorodne blachy.');
+            if (Number(op.OFFSET || 0))
+              throw Error('Powłoki odsunięte od węzłów (OFFSET) nie są obsługiwane w plikach CalculiX-a.');
+            sekcje.push([op.ELSET.toUpperCase(), op.MATERIAL.toUpperCase(), null]);
+          } else if (blok === 'INSTANCE') instancje++;
+          else if (blok === 'ELEMENT' && !ELEMENTY[op.TYPE.toUpperCase()] && !POWLOKI[op.TYPE.toUpperCase()])
+            pominiete[op.TYPE.toUpperCase()] = 0;
           else if (blok === 'INCLUDE') {
             const d = dolacz && dolacz(op.INPUT);
             if (d == null) uwagi.push(`Nie wczytano dołączonego pliku ${op.INPUT}.`);
@@ -69,7 +79,7 @@ const Calculix = (() => {
           const [i, x, y, z] = l.split(',').map(Number);
           G.set(i, [x, y, z || 0]);
         } else if (blok === 'ELEMENT') {
-          const t = ELEMENTY[op.TYPE.toUpperCase()];
+          const t = ELEMENTY[op.TYPE.toUpperCase()] || POWLOKI[op.TYPE.toUpperCase()];
           if (!t) {
             pominiete[op.TYPE.toUpperCase()]++;
             continue;
@@ -93,7 +103,8 @@ const Calculix = (() => {
             .filter(Boolean);
           if ('GENERATE' in op) for (let i = +p[0]; i <= +p[1]; i += +(p[2] || 1)) Z.push(i);
           else Z.push(...p.map((s) => (isFinite(s) ? +s : s.toUpperCase())));
-        } else if (blok === 'ELASTIC' && wiersz === 1) {
+        } else if (blok === 'SHELL SECTION' && wiersz === 1) sekcje[sekcje.length - 1][2] = Number(l.split(',')[0]);
+        else if (blok === 'ELASTIC' && wiersz === 1) {
           if (op.TYPE && !/^ISO/i.test(op.TYPE)) throw Error('Obsługiwane są tylko materiały izotropowe.');
           const [E, nu] = l.split(',').map(Number);
           Object.assign(materialy[mat], { E, nu });
@@ -106,7 +117,7 @@ const Calculix = (() => {
     if (instancje > 1) throw Error('Plik ma kilka części (*Instance). Zapisz model jako jedną część.');
     if (!EL.length)
       throw Error(
-        'W pliku INP nie ma elementów bryłowych C3D….' +
+        'W pliku INP nie ma brył C3D… ani powłok S3…S8R.' +
           (Object.keys(pominiete).length ? ' Są za to: ' + Object.keys(pominiete).join(', ') + '.' : ''),
       );
     const wZbiorze = {};
@@ -120,8 +131,10 @@ const Calculix = (() => {
     const uzyte = new Map();
     const elementy = EL.map((e) => {
       const s = sekcje.find(([n]) => n === e.zb || wZbiorze[n].has(e.id));
-      if (!s) throw Error(`Element ${e.id} nie ma przypisanego materiału (*Solid Section).`);
+      if (!s) throw Error(`Element ${e.id} nie ma przypisanego materiału (*Solid Section albo *Shell Section).`);
+      if (e.typ.startsWith('pow') && !(s[2] > 0)) throw Error(`Element ${e.id}: brak grubości w *Shell Section.`);
       return {
+        ...(e.typ.startsWith('pow') ? { h: s[2], nrEl: e.id } : null),
         typ: e.typ,
         mat: s[1],
         w: Int32Array.from(e.w, (v) => {
@@ -164,6 +177,75 @@ const Calculix = (() => {
     if (!T.length) throw Error('W pliku FRD nie ma postaci drgań. Policz krok *FREQUENCY z *NODE FILE i U.');
     return T.map((q) => ({ ...q, nr: Int32Array.from(q.nr), u: Float64Array.from(q.u) }));
   }
-  return { inp, frd };
+  /* Drgania modelu z powłokami: z rozdmuchanych brył w FRD do węzłów i obrotów z INP.
+     Kolejność węzłów w FRD: dół, góra, krawędzie dołu, krawędzie pionowe, krawędzie góry. */
+  function zloz(model, T, tekst) {
+    if (!model.elementy.some((e) => e.nrEl)) return T;
+    const E = new Map();
+    let w3 = false,
+      biez = null;
+    for (const l of tekst.split(/\r?\n/)) {
+      if (l.startsWith('    3C')) w3 = true;
+      else if (!w3) continue;
+      else if (l.startsWith(' -3')) break;
+      else if (l.startsWith(' -1')) E.set(+l.slice(3, 13), (biez = []));
+      else if (l.startsWith(' -2')) for (let k = 3; k + 10 <= l.length; k += 10) biez.push(+l.slice(k, k + 10));
+    }
+    const X = model.X,
+      nw = model.nr.length;
+    const wsad = [];
+    for (const el of model.elementy) {
+      if (!el.nrEl) continue;
+      const f = E.get(el.nrEl),
+        nn = el.typ === 'pow3' || el.typ === 'pow6' ? 3 : 4,
+        n = el.w.length;
+      if (!f || f.length !== (n === nn ? 2 * nn : 5 * nn))
+        throw Error('Plik FRD nie zawiera pełnych powłok. Zapisz wyniki bez OUTPUT=2D (domyślnie są pełne).');
+      for (let i = 0; i < n; i++)
+        wsad.push([el.w[i], i < nn ? f[i] : f[2 * nn + i - nn], i < nn ? f[nn + i] : f[4 * nn + i - nn]]);
+      // położenia dołu i góry nie są potrzebne: normalną wyznacza kolejność węzłów, tak samo jak w CalculiX-ie
+      const p = [0, 1, nn - 1].map((i) => [0, 1, 2].map((c) => X[3 * el.w[i] + c]));
+      const a = [0, 1, 2].map((c) => p[1][c] - p[0][c]),
+        b = [0, 1, 2].map((c) => p[2][c] - p[0][c]);
+      const m = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+        q = Math.hypot(...m);
+      for (let i = wsad.length - n; i < wsad.length; i++)
+        wsad[i].push(
+          m.map((v) => v / q),
+          el.h,
+        );
+    }
+    return T.map((t) => {
+      const gdzie = new Map();
+      t.nr.forEach((id, i) => gdzie.set(id, i));
+      const u = new Float64Array(3 * nw),
+        r = new Float64Array(3 * nw),
+        ile = new Int32Array(nw),
+        jest = new Uint8Array(nw);
+      model.nr.forEach((id, i) => {
+        const k = gdzie.get(id);
+        if (k !== undefined) for (let c = 0; c < 3; c++) u[3 * i + c] = t.u[3 * k + c];
+      });
+      for (const [w, d, g, n, h] of wsad) {
+        const [a, b] = [gdzie.get(d), gdzie.get(g)];
+        if (a === undefined || b === undefined) throw Error(`W pliku FRD brakuje węzła ${a === undefined ? d : g}.`);
+        if (!jest[w]) ((jest[w] = 1), u.fill(0, 3 * w, 3 * w + 3));
+        const U = t.u.subarray(3 * a, 3 * a + 3),
+          G = t.u.subarray(3 * b, 3 * b + 3);
+        const f = [0, 1, 2].map((c) => (G[c] - U[c]) / h);
+        // θ×n = f, więc θ = n×f (bez obrotu wokół n)
+        const o = [n[1] * f[2] - n[2] * f[1], n[2] * f[0] - n[0] * f[2], n[0] * f[1] - n[1] * f[0]];
+        for (let c = 0; c < 3; c++) {
+          u[3 * w + c] += (U[c] + G[c]) / 2;
+          r[3 * w + c] += o[c];
+        }
+        ile[w]++;
+      }
+      for (let i = 0; i < nw; i++)
+        if (ile[i]) for (let c = 0; c < 3; c++) ((u[3 * i + c] /= ile[i]), (r[3 * i + c] /= ile[i]));
+      return { n: t.n, f: t.f, nr: model.nr, u, r };
+    });
+  }
+  return { inp, frd, zloz };
 })();
 if (typeof module !== 'undefined') module.exports = Calculix;

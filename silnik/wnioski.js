@@ -1,6 +1,7 @@
 /* Wnioskowanie: z przesunięć częstotliwości na rozkład prawdopodobieństwa nad (typ, miejsce, wielkość).
    Odniesienie: regresja na temperaturze i kowariancja reszt nauczone na zdrowym obiekcie.
-   Wiarygodność: szum + otoczenie + błąd modelu: skala b±τ wspólna dla tonów, r1 względny, r2 wspólny (dane/blad.json, tylko z kalibracji). */
+   Wiarygodność: szum + otoczenie + błąd modelu: skala b±τ wspólna dla tonów, r1 względny, r2 wspólny (dane/blad.json, tylko z kalibracji).
+   r3 (blachy): błąd względny rosnący z wielkością zmiany, bo po dużym pęknięciu płat blachy drga inaczej niż cokolwiek w zdrowej części. */
 const Wnioski = (() => {
   const Pw = typeof Powloka !== 'undefined' ? Powloka : require('./powloka.js'),
     { log, exp, sqrt, max, min, abs } = Math;
@@ -139,18 +140,19 @@ const Wnioski = (() => {
     tab.H.forEach((h) => (ile[h.typ] = (ile[h.typ] || 0) + 1));
     let mx = -Infinity;
     for (let h = 0; h < N; h++) {
-      const e = blad[tab.H[h].typ],
+      const e = blad[tab.H[h].bl || tab.H[h].typ],
         m = tab.mu,
         o = h * n;
       let q = 0;
       for (let i = 0; i < n; i++) q += (e.b * m[o + i]) ** 2;
+      const r1 = e.r3 ? e.r1 ** 2 + (e.r3 ** 2 * q) / n : 0;
       q = (q / n) * e.r2 ** 2;
       const tb = (e.tau * e.b) ** 2;
       for (let i = 0; i < n; i++) {
         const v = m[o + i];
         r[i] = y[i] - e.b * v;
         for (let j = 0; j <= i; j++) A[i * n + j] = C[i * n + j] + tb * v * m[o + j];
-        A[i * n + i] += (e.r1 * e.b * v) ** 2 + q;
+        A[i * n + i] += (r1 ? r1 * (e.b * v) ** 2 : (e.r1 * e.b * v) ** 2) + q;
       }
       ll[h] = llg(chol(A, n), n, r, z) - log(ile[tab.H[h].typ] * typy.length) + (wagi ? log(wagi[tab.H[h].typ]) : 0);
       if (ll[h] > mx) mx = ll[h];

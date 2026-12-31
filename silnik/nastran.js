@@ -1,7 +1,8 @@
 /* Odczyt modeli Nastrana (MSC, NX, Autodesk, MYSTRAN): siatka z BDF, drgania z F06 (tekst) albo OP2 (binarny).
    Zwraca wspólny opis modelu, taki sam jak ansys.js i calculix.js:
-   { X, nr, elementy: [{typ, w, mat}], materialy: {klucz: {E, nu, rho}}, pominiete, uwagi, uklady? }
-   drgania: [{ f, nr: numery węzłów, u: przemieszczenia xyz }] */
+   { X, nr, elementy: [{typ, w, mat, …}], materialy: {klucz: {E, nu, rho}}, pominiete, uwagi, obroty?, masy?, sprezyny? }
+   Powłoki (typ powN) mają jeszcze h, z0, nsm, a belki (bel2) A, I1, I2, J, v, wa, wb.
+   drgania: [{ f, nr: numery węzłów, u: przemieszczenia xyz, r: obroty xyz }] */
 const Nastran = (() => {
   const { PI, sqrt, max, sin, cos, hypot } = Math;
   const ELEMENTY = {
@@ -11,9 +12,53 @@ const Nastran = (() => {
     CPYRAM: ['pir', 5, 13],
     CPYRA: ['pir', 5, 13],
   };
+  const POWLOKI = { CQUAD4: 4, CQUADR: 4, CTRIA3: 3, CTRIAR: 3, CQUAD8: 8, CTRIA6: 6 };
+  const BELKI = /^(CBAR|CBEAM|CROD|CONROD)$/;
+  const SZTYWNE = /^(RBE[123]|RBAR|RSPLINE|RROD)$/; // nie gromadzą energii, więc nie trzeba ich liczyć
   // części modelu, których Stetoskop nie umie uwzględnić; nazwy po to, żeby powiedzieć o nich wprost
   const INNE =
-    /^(CQUAD\w*|CTRIA\w*|CBAR|CBEAM|CROD|CONROD|CTUBE|CBUSH\w*|CELAS\d|CDAMP\d|CMASS\d|CONM[12]|RBE[123]|RBAR|RSPLINE|CSHEAR|CGAP|CFAST|CWELD|CORD3G|SEQGP|SPOINT)$/;
+    /^(CQUAD|CQUADX\d*|CTRIAX\d*|CTUBE|CBUSH\w*|CELAS[34]|CDAMP\d|CMASS\d|CONM1|CSHEAR|CGAP|CFAST|CWELD|CORD3G|SPOINT|CBEND)$/;
+  /* Przekroje z biblioteki PBARL i PBEAML: [A, I1, I2, J]. Płaszczyzna 1 to zginanie wzdłuż osi y elementu. */
+  const PRZEKROJE = {
+    ROD: ([r]) => [PI * r * r, (PI * r ** 4) / 4, (PI * r ** 4) / 4, (PI * r ** 4) / 2],
+    TUBE: ([a, b]) => [
+      PI * (a * a - b * b),
+      (PI * (a ** 4 - b ** 4)) / 4,
+      (PI * (a ** 4 - b ** 4)) / 4,
+      (PI * (a ** 4 - b ** 4)) / 2,
+    ],
+    BAR: ([b, h]) => [b * h, (b * h ** 3) / 12, (h * b ** 3) / 12, skrecanie(b, h)],
+    BOX: ([b, h, t1, t2]) => {
+      const [bi, hi] = [b - 2 * t2, h - 2 * t1];
+      const p = 2 * ((b - t2) * (h - t1)) ** 2 * t1 * t2;
+      return [
+        b * h - bi * hi,
+        (b * h ** 3 - bi * hi ** 3) / 12,
+        (h * b ** 3 - hi * bi ** 3) / 12,
+        p / ((b - t2) * t2 + (h - t1) * t1),
+      ];
+    },
+    I: ([h, a, b, tw, ta, tb]) => {
+      const hw = h - ta - tb;
+      const C = [
+        [a * ta, ta / 2, a, ta],
+        [tw * hw, ta + hw / 2, tw, hw],
+        [b * tb, h - tb / 2, b, tb],
+      ];
+      const A = C.reduce((s, c) => s + c[0], 0),
+        y = C.reduce((s, c) => s + c[0] * c[1], 0) / A;
+      return [
+        A,
+        C.reduce((s, c) => s + (c[2] * c[3] ** 3) / 12 + c[0] * (c[1] - y) ** 2, 0),
+        C.reduce((s, c) => s + (c[3] * c[2] ** 3) / 12, 0),
+        (a * ta ** 3 + b * tb ** 3 + hw * tw ** 3) / 3,
+      ];
+    },
+  };
+  const skrecanie = (b, h) => {
+    const [d, k] = b > h ? [b, h] : [h, b];
+    return d * k ** 3 * (1 / 3 - 0.21 * (k / d) * (1 - (k / d) ** 4 / 12));
+  };
   const PRZESTAWHEX = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 12, 13, 14, 15]; // krawędzie: dół, pion, góra → dół, góra, pion
   const PRZESTAWPRI = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 9, 10, 11];
 
@@ -127,13 +172,29 @@ const Nastran = (() => {
       PS = {},
       EL = [],
       CS = [],
-      pominiete = {};
+      pominiete = {},
+      PO = [],
+      BE = [],
+      PB = {},
+      PP = {},
+      CM = [],
+      SP = [],
+      PE = {};
+    let sztywne = 0;
     let wtmass = 1,
       domyslne = null;
     for (const k of K) {
       const n = k[0];
       if (n === 'GRID') G.set(liczba(k[1]), k);
       else if (ELEMENTY[n]) EL.push(k);
+      else if (POWLOKI[n]) PO.push(k);
+      else if (BELKI.test(n)) BE.push(k);
+      else if (n === 'PSHELL' || /^PCOMPG?$/.test(n)) PP[liczba(k[1])] = k;
+      else if (/^(PBARL?|PBEAML?|PROD)$/.test(n)) PB[liczba(k[1])] = k;
+      else if (n === 'CONM2') CM.push(k);
+      else if (n === 'CELAS1' || n === 'CELAS2') SP.push(k);
+      else if (n === 'PELAS') for (const i of [1, 5]) k[i] && (PE[liczba(k[i])] = liczba(k[i + 1]));
+      else if (SZTYWNE.test(n)) sztywne++;
       else if (n === 'PSOLID') PS[liczba(k[1])] = liczba(k[2]);
       else if (n === 'MAT1') M[liczba(k[1])] = k;
       else if (/^MAT(9|11|3|2|8)$/.test(n)) M[liczba(k[1])] = k;
@@ -200,15 +261,29 @@ const Nastran = (() => {
         throw Error('Nieznany układ odniesienia dla układu współrzędnych ' + dalej[0][1] + '.');
       czeka = dalej;
     }
-    if (!EL.length)
+    if (!EL.length && !PO.length && !BE.length)
       throw Error(
-        'W modelu nie ma elementów bryłowych (CTETRA, CHEXA, CPENTA, CPYRAM).' +
-          (Object.keys(pominiete).length
-            ? ' Są za to: ' + Object.keys(pominiete).join(', ') + '. Powłok i belek Stetoskop jeszcze nie czyta.'
-            : ''),
+        'W modelu nie ma elementów, które umiem policzyć: brył (CTETRA, CHEXA, CPENTA, CPYRAM), powłok (CQUAD4, CTRIA3, CQUAD8, CTRIA6) ani belek (CBAR, CBEAM, CROD).' +
+          (Object.keys(pominiete).length ? ' Są za to: ' + Object.keys(pominiete).join(', ') + '.' : ''),
       );
     const uzyte = new Map();
     const materialy = {};
+    const nrW = (v) => {
+      if (!v) return -1;
+      if (!uzyte.has(v)) uzyte.set(v, uzyte.size);
+      return uzyte.get(v);
+    };
+    const material = (mid) => {
+      if (materialy[mid]) return String(mid);
+      const m = M[mid];
+      if (!m) throw Error(`Brak materiału ${mid}.`);
+      if (m[0] !== 'MAT1') throw Error(`Materiał ${mid} jest typu ${m[0]}. Obsługiwane są tylko izotropowe MAT1.`);
+      const E = liczba(m[2]),
+        g = liczba(m[3]),
+        nu = liczba(m[4]) ?? (E && g ? E / 2 / g - 1 : null);
+      materialy[mid] = { E: E ?? 2 * g * (1 + nu), nu, rho: (liczba(m[5]) || 0) * wtmass };
+      return String(mid);
+    };
     const elementy = EL.map((k) => {
       const [rodz, n0, n1] = ELEMENTY[k[0]];
       const w = [];
@@ -219,25 +294,129 @@ const Nastran = (() => {
       if (kwadr && rodz === 'pri') q = PRZESTAWPRI.map((i) => q[i]);
       const mid = PS[liczba(k[2])];
       if (mid === undefined) throw Error(`Element ${k[1]}: brak PSOLID ${k[2]}.`);
-      if (!materialy[mid]) {
-        const m = M[mid];
-        if (!m) throw Error(`Brak materiału ${mid}.`);
-        if (m[0] !== 'MAT1') throw Error(`Materiał ${mid} jest typu ${m[0]}. Obsługiwane są tylko izotropowe MAT1.`);
-        const E = liczba(m[2]),
-          g = liczba(m[3]),
-          nu = liczba(m[4]) ?? (E && g ? E / 2 / g - 1 : null);
-        materialy[mid] = { E: E ?? 2 * g * (1 + nu), nu, rho: (liczba(m[5]) || 0) * wtmass };
+      return { typ: rodz + (kwadr ? n1 : n0), mat: material(mid), w: Int32Array.from(q, nrW) };
+    });
+    // ───────── powłoki ─────────
+    for (const k of PO) {
+      const n = POWLOKI[k[0]];
+      let w = Array.from({ length: n }, (_, i) => liczba(k[3 + i]) || 0);
+      const nn = n % 2 && n === 3 ? 3 : n === 6 ? 3 : 4;
+      if (n > 4 && w.slice(nn).some((v) => !v)) {
+        if (w.slice(nn).some((v) => v)) throw Error(`Element ${k[1]}: brakuje części węzłów na środkach krawędzi.`);
+        w = w.slice(0, nn);
       }
+      const p = PP[liczba(k[2])];
+      if (!p) throw Error(`Element ${k[1]}: brak PSHELL ${k[2]}.`);
+      if (p[0] !== 'PSHELL')
+        throw Error(
+          `Własność ${k[2]} to kompozyt warstwowy (${p[0]}). Stetoskop zna tylko jednorodne blachy (PSHELL z MAT1).`,
+        );
+      const mid = liczba(p[2]) ?? liczba(p[4]);
+      if (!mid) throw Error(`PSHELL ${k[2]} nie ma materiału.`);
+      // grubość z elementu (T1…T4), a jeśli jej nie ma, z własności
+      const [iz, it, tf] = { 3: [7, 11, 10], 4: [8, 11, 10], 6: [10, 11, 0], 8: [16, 11, 0] }[n];
+      const T = Array.from({ length: nn }, (_, i) => liczba(k[it + i])).filter((v) => v !== null);
+      const t0 = liczba(p[3]);
+      let h = T.length ? T.reduce((a, b) => a + b, 0) / T.length : t0;
+      if (T.length && tf && liczba(k[tf]) === 1) h *= t0;
+      if (!(h > 0)) throw Error(`Element ${k[1]}: brak grubości.`);
+      if (liczba(p[2]) && p[4] && liczba(p[4]) > 0 && liczba(p[4]) !== mid)
+        uwagi.push(`PSHELL ${k[2]} ma inny materiał na zginanie niż na rozciąganie. Liczę oba z materiału ${mid}.`);
+      elementy.push({
+        typ: 'pow' + w.length,
+        mat: material(mid),
+        w: Int32Array.from(w, nrW),
+        h,
+        bi: liczba(p[4]) ? (liczba(p[5]) ?? 1) : 0,
+        z0: liczba(k[iz]) || 0,
+        nsm: (liczba(p[8]) || 0) * wtmass,
+      });
+    }
+    // ───────── belki i pręty ─────────
+    const wektory = [];
+    for (const k of BE) {
+      const pret = k[0] === 'CONROD';
+      const p = pret ? null : PB[liczba(k[2])];
+      if (!pret && !p) throw Error(`Element ${k[1]}: brak własności ${k[2]}.`);
+      let A,
+        I1,
+        I2,
+        J,
+        nsm,
+        mid,
+        ks = null; // jaka część przekroju przenosi ścinanie w każdej płaszczyźnie; brak = belka nieodkształcalna na ścinanie
+      if (pret) [mid, A, J, nsm] = [4, 5, 6, 8].map((i) => liczba(k[i]));
+      else if (p[0] === 'PROD') [mid, A, J, nsm] = [2, 3, 4, 6].map((i) => liczba(p[i]));
+      else if (p[0] === 'PBAR') {
+        [mid, A, I1, I2, J, nsm] = [2, 3, 4, 5, 6, 7].map((i) => liczba(p[i]));
+        ks = [17, 18].map((i) => liczba(p[i]) || 0);
+      } else if (p[0] === 'PBEAM') {
+        [mid, A, I1, I2, J, nsm] = [2, 3, 4, 5, 7, 8].map((i) => liczba(p[i]));
+        ks = [1, 1]; // domyślna wartość K1 i K2 w PBEAM
+      } else {
+        mid = liczba(p[2]);
+        const t = (p[4] || p[3]).toUpperCase(),
+          f = PRZEKROJE[t];
+        if (!f)
+          throw Error(
+            `Przekrój ${t} (${p[0]} ${k[2]}) nie jest obsługiwany. Znam: ${Object.keys(PRZEKROJE).join(', ')}. Zapisz go jako PBAR.`,
+          );
+        const ile = { ROD: 1, TUBE: 2, BAR: 2, BOX: 4, I: 6 }[t];
+        const D = p.slice(9, 9 + ile + 1).map(liczba);
+        [A, I1, I2, J] = f(D);
+        nsm = D[ile];
+        ks = { ROD: [0.9, 0.9], TUBE: [0.5, 0.5], BAR: [5 / 6, 5 / 6] }[t] || null;
+      }
+      if (!(A > 0)) throw Error(`Element ${k[1]}: brak pola przekroju.`);
+      const w = pret ? [liczba(k[2]), liczba(k[3])] : [liczba(k[3]), liczba(k[4])];
+      const el = {
+        typ: 'bel2',
+        mat: material(mid),
+        w: Int32Array.from(w, nrW),
+        A,
+        I1: I1 || 0,
+        I2: I2 || 0,
+        J: J || 0,
+        nsm: (nsm || 0) * wtmass,
+        ks,
+      };
+      if (/^CB/.test(k[0])) {
+        const x = [5, 6, 7].map((i) => liczba(k[i]));
+        const g0 = /^\d+$/.test((k[5] || '').trim()) && !x[1] && !x[2] ? x[0] : null;
+        wektory.push([el, g0 !== null ? ['wezel', g0, w[0]] : ['wektor', x.map((v) => v || 0), w[0]]]);
+        const of = (i) => [i, i + 1, i + 2].map((j) => liczba(k[j]) || 0);
+        const [wa, wb] = [of(11), of(14)];
+        if (wa.some((v) => v)) el.wa = wa;
+        if (wb.some((v) => v)) el.wb = wb;
+        if (liczba(k[9]) || liczba(k[10]))
+          pominiete[k[0] + ' z przegubem'] = (pominiete[k[0] + ' z przegubem'] || 0) + 1;
+      }
+      elementy.push(el);
+    }
+    // masy skupione i sprężyny: liczą się do energii, nie do szukania uszkodzeń
+    const masy = CM.map((k) => ({
+      w: nrW(liczba(k[2])),
+      m: (liczba(k[4]) || 0) * wtmass,
+      x: [5, 6, 7].map((i) => liczba(k[i]) || 0),
+      id: liczba(k[2]),
+    }));
+    const sprezyny = SP.map((k) => {
+      const kk = k[0] === 'CELAS2' ? liczba(k[2]) : PE[liczba(k[2])];
+      if (kk === undefined) throw Error(`Element ${k[1]}: brak PELAS ${k[2]}.`);
       return {
-        typ: rodz + (kwadr ? n1 : n0),
-        w: Int32Array.from(q, (v) => {
-          if (!v) return -1;
-          if (!uzyte.has(v)) uzyte.set(v, uzyte.size);
-          return uzyte.get(v);
-        }),
-        mat: String(mid),
+        k: kk,
+        kon: [
+          [3, 4],
+          [5, 6],
+        ].map(([a, b]) =>
+          liczba(k[a]) ? { w: nrW(liczba(k[a])), id: liczba(k[a]), c: (liczba(k[b]) || 1) - 1 } : null,
+        ),
       };
     });
+    if (sztywne)
+      uwagi.push(
+        `Sztywne połączenia (RBE, RBAR: ${sztywne}) nie magazynują energii, więc nie przeszkadzają w obliczeniach.`,
+      );
     const nr = Int32Array.from(uzyte.keys());
     const xyz = new Float64Array(3 * nr.length);
     const obroty = new Map();
@@ -252,7 +431,20 @@ const Nastran = (() => {
         obroty.set(id, kierunki(u, x));
       }
     });
-    return { format: 'Nastran', X: xyz, nr, elementy, materialy, pominiete, uwagi, obroty };
+    for (const [el, [jak, v, a]] of wektory) {
+      if (jak === 'wezel') {
+        const [p, q] = [wezel(v), wezel(a)];
+        el.v = [0, 1, 2].map((c) => p[c] - q[c]);
+      } else {
+        const R = obroty.get(a);
+        el.v = R ? [0, 1, 2].map((c) => v[0] * R[0][c] + v[1] * R[1][c] + v[2] * R[2][c]) : v;
+      }
+    }
+    // stopnie swobody sprężyn są w układzie węzła, a my liczymy w globalnym
+    for (const s of sprezyny)
+      for (const q of s.kon)
+        if (q) q.d = (obroty.get(q.id) || [[1, 0, 0], [0, 1, 0], [0, 0, 1]])[q.c % 3]; // prettier-ignore
+    return { format: 'Nastran', X: xyz, nr, elementy, materialy, pominiete, uwagi, obroty, masy, sprezyny };
   }
 
   // przemieszczenia z układu węzła do globalnego
@@ -262,8 +454,11 @@ const Nastran = (() => {
         t.nr.forEach((id, i) => {
           const R = model.obroty.get(id);
           if (!R) return;
-          const [a, b, c] = t.u.subarray(3 * i, 3 * i + 3);
-          for (let q = 0; q < 3; q++) t.u[3 * i + q] = a * R[0][q] + b * R[1][q] + c * R[2][q];
+          for (const V of [t.u, t.r]) {
+            if (!V) continue;
+            const [a, b, c] = V.subarray(3 * i, 3 * i + 3);
+            for (let q = 0; q < 3; q++) V[3 * i + q] = a * R[0][q] + b * R[1][q] + c * R[2][q];
+          }
         });
     return tryby;
   }
@@ -298,7 +493,7 @@ const Nastran = (() => {
               break;
             }
           }
-        if (!T.has(mode)) T.set(mode, { nr: [], u: [] });
+        if (!T.has(mode)) T.set(mode, { nr: [], u: [], r: [] });
         biez = T.get(mode);
         const c = /CYCLES\s*=\s*([-+\d.EeDd]+)/.exec(l);
         if (c) biez.f = Number(c[1].replace(/[dD]/, 'E'));
@@ -317,12 +512,18 @@ const Nastran = (() => {
         const L = m && l.slice(m[0].length).match(LICZ);
         if (L && L.length === 6) {
           biez.nr.push(+m[1]);
-          for (let q = 0; q < 3; q++) biez.u.push(Number(L[q].replace(/[dD]/, 'E')));
+          for (let q = 0; q < 6; q++) (q < 3 ? biez.u : biez.r).push(Number(L[q].replace(/[dD]/, 'E')));
         } else if (/[A-Z]\s[A-Z]\s[A-Z]\s[A-Z]/.test(l) && !/P O I N T/.test(l)) stan = null; // tytuł następnej tabeli
       }
     }
     return zloz(
-      [...T].map(([n, t]) => ({ n, f: czest.get(n) ?? t.f, nr: Int32Array.from(t.nr), u: Float64Array.from(t.u) })),
+      [...T].map(([n, t]) => ({
+        n,
+        f: czest.get(n) ?? t.f,
+        nr: Int32Array.from(t.nr),
+        u: Float64Array.from(t.u),
+        r: Float64Array.from(t.r),
+      })),
       'F06',
     );
   }
@@ -412,17 +613,19 @@ const Nastran = (() => {
             if (ident.sort !== 0 || ident.szer !== 8)
               throw Error('Ten OP2 ma postacie w nieobsługiwanym układzie (SORT2 albo zespolone). Użyj pliku F06.');
             const nr = [],
-              u = [];
+              u = [],
+              r = [];
             for (const [o, n] of cz)
               for (let q = 0; q + 32 <= n; q += 32) {
                 nr.push(Math.floor(V.getInt32(o + q, LE) / 10));
-                for (let c = 0; c < 3; c++) u.push(V.getFloat32(o + q + 8 + 4 * c, LE));
+                for (let c = 0; c < 6; c++) (c < 3 ? u : r).push(V.getFloat32(o + q + 8 + 4 * c, LE));
               }
             T.set(ident.tryb, {
               n: ident.tryb,
               f: sqrt(max(0, ident.wart)) / 2 / PI,
               nr: Int32Array.from(nr),
               u: Float64Array.from(u),
+              r: Float64Array.from(r),
             });
             ident = null;
           }

@@ -1,12 +1,47 @@
 {
  "pekniecie": {
-  "miejsce": 0.9558,
+  "miejsce": 0.9574,
   "wielkosc": 0.9783,
-  "n": 87
+  "n": 87,
+  "magnes": [
+   0.9818,
+   0.9948
+  ]
  },
  "ubytek": {
   "miejsce": 0.9892,
   "wielkosc": 0.9897,
-  "n": 73
+  "n": 73,
+  "magnes": [
+   0.9995,
+   0.9995
+  ]
+ },
+ "pekniecieP": {
+  "miejsce": 0.9376,
+  "wielkosc": 0.8467,
+  "n": 148,
+  "magnes": [
+   0.9979,
+   0.9995
+  ]
+ },
+ "ubytekP": {
+  "miejsce": 0.9906,
+  "wielkosc": 0.942,
+  "n": 102,
+  "magnes": [
+   0.9995,
+   0.9995
+  ]
+ },
+ "pekniecieB": {
+  "miejsce": 0.7958,
+  "wielkosc": 0.5965,
+  "n": 122,
+  "magnes": [
+   0.7032,
+   0.868
+  ]
  }
 }

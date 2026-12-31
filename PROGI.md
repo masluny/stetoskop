@@ -123,3 +123,29 @@ Warunki (łącznie dla trzech części, liczone raz):
 
 ### Wynik testu importu (otwarty raz, 21:36)
 Wszystkie 10 warunków spełnione (`node badania/podsumuj-obcy.js`). Najsłabsze: rodzaj ubytków na korbowodzie (12 z 20) i na wale (15 z 22), miejsce ubytków na korbowodzie 16 z 20, obszar pęknięć na wale 13% powierzchni, bo wał jest prawie symetryczny.
+
+## Import 2: blachy, belki i ciężarki (31.12.2026 12:31, przed wygenerowaniem zestawów testowych)
+Strojenie (`badania/strojenie.sh`): blachy na `panel` i `ceownik` (260 uszkodzeń), belki na `rama` (130), ciężarki na tych trzech oraz `wspornik` i `plyta` (po 70).
+Testy, otwierane raz:
+- blachy: `kadlub`, `skrzynka`, `wirnik`, po 70 uszkodzeń, ziarna od 45000, 46000 i 47000. Program dostaje powłoki z MYSTRANA, prawdę liczą bryły z prawdziwą szczeliną,
+- belki: `stojak` (przestrzenny, utwierdzony), 100 pęknięć, ziarna od 48000,
+- ciężarki: wszystkie siedem części testowych, po 50 nowych uszkodzeń, ziarna od 51000 do 57000 co tysiąc. Dwa ciężarki po ok. 1,5% masy części, przyklejone raz, z błędem
+  trafienia we wskazane miejsce 0,7 mm. Bryły (`korbowod`, `dzwignia`, `wal`) były już w poprzednim teście, ale uszkodzenia są nowe, a na tych częściach nic nie strojono.
+
+Kształty części, ich częstotliwości i zgodność plików były znane przy pisaniu programu; uszkodzenia i wyniki nie.
+L dla blach to pierwiastek z pola blachy, dla belek łączna długość prętów. Szum pomiaru jak poprzednio.
+
+| Warunek | Blachy | Belki |
+|---|---|---|
+| Fałszywe alarmy | ≤ 2% z 3000 | ≤ 2% z 1000 |
+| Wykryte w ≥ 90% | pęknięcia o długości ≥ 0,05 L | pęknięcia na ≥ 20% wysokości przekroju |
+| Rodzaj trafiony | ≥ 80% | nie dotyczy |
+| Prawda w obszarze „90%” | ≥ 80%, osobno pęknięcia i ubytki | ≥ 80% |
+| Mediana obszaru | ≤ 10% powierzchni | ≤ 10% długości |
+| Najbliższa z trzech plam, mediana odległości | ≤ 15% L | ≤ 5% L |
+| Wielkość w przedziale „90%” | ≥ 80%, osobno pęknięcia i ubytki | ≥ 80% |
+
+Ciężarki, łącznie dla brył i blach wśród wykrytych: pierwsze wskazane miejsce nie dalej niż 25% L od prawdziwego w ≥ 75% przypadków i co najmniej o 10 punktów procentowych częściej niż bez ciężarków;
+mediana obszaru co najmniej 2 razy mniejsza niż bez nich; prawda w obszarze „90%” w ≥ 80% przypadków. Belki podaję osobno, bez warunku.
+
+Strojenie zakończone 12:42; parametry w `dane/blad-obcy.json` i `dane/przedzialy-obcy.json` są już ostateczne. Zestawy testowe powstają dopiero teraz.

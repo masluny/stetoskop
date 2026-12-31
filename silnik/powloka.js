@@ -517,6 +517,7 @@ const Powloka = (() => {
     };
   }
   function mulM(S, v, out) {
+    if (S.razyM) return S.razyM(v, out); // inny element niż powłoka (plaskownik.js)
     // masa: zgodna liniowa (1/2) + skupiona (1/2)
     out.fill(0);
     for (const e of S.M) {
@@ -543,7 +544,8 @@ const Powloka = (() => {
     // K + sig·M = L Lᵀ, pasmo
     const { N, bw, w } = S,
       L = Float64Array.from(S.K);
-    if (sig) {
+    if (sig && S.dodajM) S.dodajM(L, sig);
+    else if (sig) {
       for (const e of S.M)
         for (const p of e.p) {
           for (const q of e.p)
@@ -784,8 +786,9 @@ const Powloka = (() => {
         const q = Q[j];
         for (let i = 0; i < N; i++) x[i] += c * q[i];
       }
-      const v = new Float64Array(N);
-      for (let a = 0; a < S.n; a++) for (let c = 0; c < 6; c++) v[a * 6 + c] = x[S.pos[a] * 6 + c];
+      const v = new Float64Array(N),
+        ss = S.ss || 6; // stopnie swobody na węzeł
+      for (let a = 0; a < S.n; a++) for (let c = 0; c < ss; c++) v[a * ss + c] = x[S.pos[a] * ss + c];
       Phi.push(v);
     }
     return { lam, f, Phi, krokow: gotowe };

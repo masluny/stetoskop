@@ -1125,6 +1125,7 @@
       $('wm-prawda-s').hidden = true;
       $('wm-info').innerHTML = '';
       $('wm-pomiar').hidden = true;
+      $('wm-plan-o').textContent = '';
       werdykt('Czytam pliki i sprawdzam, czy do siebie pasują…', 'Chwila', '');
       $('wm-postep').hidden = false;
       $('wm-postep').removeAttribute('value');
@@ -1132,9 +1133,10 @@
         const r = await D.pytaj('wlasny-model', dane, null, oddaj);
         if (t !== tura) return;
         $('wm-postep').hidden = true;
-        $('wm-tytul').textContent = dane.przyklad ? 'Pęknięty korbowód' : r.pliki[0];
+        $('wm-tytul').textContent =
+          { korbowod: 'Pęknięty korbowód', skrzynka: 'Pęknięty dźwigar z blachy' }[dane.przyklad] || r.pliki[0];
         $('wm-wstep').textContent =
-          `${r.wymiary.join(' × ')}, ${pl(r.opis.wezlow)} węzłów, ${ile(r.opis.tony.length, 'ton', 'tony', 'tonów')} w pliku ${r.pliki[1]}.`;
+          `${r.wymiary.join(' × ')}, ${pl(r.opis.wezlow)} węzłów, ${ile(r.opis.tony.length, 'ton', 'tony', 'tonów')} ${dane.plaskownik ? 'z własnego solvera' : 'w pliku ' + r.pliki[1]}.`;
         $('wm-info').innerHTML = [
           `Pliki pasują do siebie: częstotliwości zgadzają się co do ${pl(max(0.01, r.opis.zgodnosc * 100), 2)}%.`,
           ...r.opis.uwagi,
@@ -1175,7 +1177,130 @@
         blad(e);
       }
     }
-    $('wm-przyklad').onclick = () => wczytaj({ przyklad: true });
+    document
+      .querySelectorAll('[data-przyklad]')
+      .forEach((b) => (b.onclick = () => wczytaj({ przyklad: b.dataset.przyklad })));
+    const pole = (id) => $(id).value.trim().replace(',', '.');
+    $('wm-pla').onclick = () =>
+      wczytaj({ plaskownik: `${pole('wm-dl')}x${pole('wm-sz')}x${pole('wm-gr')}:${$('wm-mat').value}` });
+    const gramy = () => {
+      const v = pole('wm-gramy');
+      if (!v) return null;
+      if (!(Number(v) > 0)) throw Error('Masa ciężarka ma być liczbą większą od zera, w gramach.');
+      return Number(v);
+    };
+    // plan ciężarków: węzły, współrzędne i wiersze do uzupełnienia
+    $('wm-plan').onclick = async () => {
+      const t = ++tura;
+      $('wm-blad').textContent = '';
+      $('wm-plan-o').textContent = 'Sprawdzam, które miejsca najlepiej rozróżnią uszkodzenia…';
+      $('wm-postep').hidden = false;
+      $('wm-postep').value = 0;
+      $('wm-plan').disabled = true;
+      try {
+        const r = await D.pytaj(
+          'wlasny-plan',
+          { blad: SZUM[$('wm-szum').value] / 100 },
+          (v) => t === tura && ($('wm-postep').value = v),
+        );
+        if (t !== tura) return;
+        if (!r.punkty.length) {
+          $('wm-plan-o').textContent = 'Ciężarki nic tu nie dadzą: typowych uszkodzeń tej części i tak nie słychać.';
+          return;
+        }
+        $('wm-gramy').value = String(r.gramy).replace('.', ',');
+        const xyz = (q) => `węzeł ${q.wezel} (x ${cyfry(q.p[0])}, y ${cyfry(q.p[1])}, z ${cyfry(q.p[2])})`;
+        const zest = r.punkty.map((_, i) => r.punkty.slice(0, i + 1).map((q) => q.wezel).join('+')); // prettier-ignore
+        $('wm-plan-o').textContent =
+          `Ciężarek ${String(r.gramy).replace('.', ',')} g: najpierw ${xyz(r.punkty[0])}` +
+          (r.punkty[1] ? `, potem drugi taki sam ${xyz(r.punkty[1])}` : '') +
+          '. Przyklej na mocny klej i zostaw. Wiersze do uzupełnienia są już w tabeli.';
+        $('wm-csv').value = zCiezarkami($('wm-csv').value, zest);
+        if (V3) {
+          V3.kotwica = r.punkty[0].ekran;
+          przodem(r.punkty[0].n);
+          $('podpis3').textContent = `Ciężarek: węzeł ${r.punkty[0].wezel}`;
+          $('podpis3').hidden = false;
+          V3.brudne = true;
+          obudz();
+        }
+      } catch (e) {
+        if (t !== tura) return;
+        $('wm-plan-o').textContent = '';
+        blad(e);
+      } finally {
+        $('wm-plan').disabled = false;
+        if (t === tura) $('wm-postep').hidden = true;
+      }
+    };
+    // dopisuje kolumnę „ciezarek” i puste wiersze dla każdego zestawu, nie ruszając tego, co już wpisano
+    const zCiezarkami = (csv, zest) => {
+      const L = csv.trim().split('\n'),
+        N = L[0].split(';');
+      if (N.some((q) => /^ci[eę]żar|^ciezar/i.test(q.trim()))) return csv;
+      const i = N.findIndex((q) => /^temp/i.test(q.trim())) + 1 || 1;
+      const w = L.map((l, k) => {
+        const p = l.split(';');
+        p.splice(i, 0, k ? '' : 'ciezarek');
+        return p.join(';');
+      });
+      for (const st of ['zdrowy', 'teraz'])
+        for (const z of zest) w.push([st, ...(i > 1 ? ['20,0'] : []), z, ''].join(';'));
+      return w.join('\n');
+    };
+    $('wm-audio').onchange = async (e) => {
+      const F = [...e.target.files];
+      e.target.value = '';
+      if (!F.length) return;
+      const t = ++tura;
+      wyczysc();
+      werdykt('Dekoduję i słucham nagrań…', 'Chwila', '');
+      $('wm-postep').hidden = false;
+      $('wm-postep').value = 0;
+      const c = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const g = gramy();
+        const sesje = [];
+        for (const f of F) {
+          let d;
+          try {
+            d = await c.decodeAudioData(await f.arrayBuffer());
+          } catch {
+            throw Error(`Nie umiem odczytać ${f.name}. Spróbuj WAV, MP3 albo M4A.`);
+          }
+          sesje.push({
+            nazwa: f.name,
+            fs: d.sampleRate,
+            x: Float32Array.from(d.getChannelData(0).subarray(0, d.sampleRate * 90)),
+          });
+        }
+        const r = await D.pytaj(
+          'wlasne-nagrania',
+          { sesje, gramy: g },
+          (v) => t === tura && ($('wm-postep').value = v),
+          sesje.map((s) => s.x.buffer),
+        );
+        if (t !== tura) return;
+        $('wm-csv').value = r.csv;
+        werdykt(
+          'Nagrania zamienione na tony',
+          ile(r.tony.length, 'ton', 'tony', 'tonów'),
+          `${ile(F.length, 'nagranie', 'nagrania', 'nagrań')}, ${ile(
+            r.stuk.reduce((a, b) => a + b, 0),
+            'stuknięcie',
+            'stuknięcia',
+            'stuknięć',
+          )}.${r.rozrzut ? ` Te same tony powtarzają się między sesjami co do ${pl(100 * r.rozrzut, 3)}%.` : ''} Tabela jest gotowa. ${r.uwagi.join(' ')}`,
+        );
+      } catch (e2) {
+        if (t !== tura) return;
+        werdykt('Nie da się użyć tych nagrań', 'Popraw nagrania', '');
+        blad(e2);
+      } finally {
+        c.close();
+        if (t === tura) $('wm-postep').hidden = true;
+      }
+    };
     $('wm-pliki').onchange = async (e) => {
       const F = [...e.target.files];
       e.target.value = '';
@@ -1200,8 +1325,14 @@
       document.querySelectorAll('#wm-plamy button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
       if (!V3) return;
       V3.kotwica = p.ekran;
-      // obrót tak, żeby to miejsce było z przodu
-      const [nx, ny, nz] = p.n;
+      przodem(p.n);
+      $('podpis3').textContent = `Węzeł ${p.wezel}`;
+      $('podpis3').hidden = false;
+      V3.brudne = true;
+      obudz();
+    };
+    // obrót tak, żeby miejsce o normalnej n było z przodu
+    const przodem = ([nx, ny, nz]) => {
       if (abs(nz) > 0.75) {
         V3.yaw = -0.6;
         V3.pitch = nz > 0 ? 0.75 : -0.7;
@@ -1209,10 +1340,6 @@
         V3.yaw = Math.atan2(nx, -ny) + 0.45;
         V3.pitch = 0.25 + 0.5 * nz;
       }
-      $('podpis3').textContent = `Węzeł ${p.wezel}`;
-      $('podpis3').hidden = false;
-      V3.brudne = true;
-      obudz();
     };
     $('wm-szukaj').onclick = async () => {
       const t = ++tura;
@@ -1224,7 +1351,7 @@
       try {
         const r = await D.pytaj(
           'wlasne-badanie',
-          { csv: $('wm-csv').value, blad: SZUM[$('wm-szum').value] / 100, zdroweDo: null },
+          { csv: $('wm-csv').value, blad: SZUM[$('wm-szum').value] / 100, zdroweDo: null, gramy: gramy() },
           (v) => t === tura && ($('wm-postep').value = v),
         );
         if (t !== tura) return;
@@ -1244,7 +1371,6 @@
               uw,
           );
         else {
-          const w = r.wielkoscOpis;
           werdykt(
             r.niepasuje
               ? 'Część się zmieniła, ale wzór nie pasuje do jednego uszkodzenia. Najbliżej:'
@@ -1252,9 +1378,7 @@
             RODZ[r.rodzaj],
             (r.rodzaj === 'ogolna'
               ? 'Wszystkie tony przesunęły się prawie tak samo. Zwykle to temperatura albo inny materiał.'
-              : r.rodzaj === 'pekniecie'
-                ? `Głębokość ${w[0].replace(' mm', '')}–${w[2]}, najpewniej ${w[1]}.`
-                : `Jak połówka kuli o promieniu ${w[0].replace(' mm', '')}–${w[2]}, najpewniej ${w[1]}.`) + uw,
+              : r.wielkoscOpis) + uw,
             false,
           );
           paski($('wm-typy'), r.rodzaje, RODZ);
@@ -1268,7 +1392,10 @@
               )
               .join('');
             $('wm-obszar').textContent =
-              `Barwny obszar to ${pl(100 * r.powierzchnia, 1)}% powierzchni i zawiera uszkodzenie z szansą ok. 90%. Symetryczne miejsca brzmią podobnie, dlatego bywa ich kilka.`;
+              `Barwny obszar to ${pl(100 * r.powierzchnia, 1)}% ${r.czego} i zawiera uszkodzenie z szansą ok. 90%. ` +
+              (r.ciezarki
+                ? `Bez ciężarków byłoby to ${pl(100 * r.ciezarki.przed, 1)}%.`
+                : 'Symetryczne miejsca brzmią podobnie, dlatego bywa ich kilka.');
             $('wm-gdzie').hidden = false;
             if (V3) V3.barwa(r.H);
             naMiejsce(0);

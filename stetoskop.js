@@ -12,10 +12,17 @@ const POMOC = `Stetoskop ${require('./package.json').version}: uszkodzenia konst
       CSV: czas, temperatura (opcjonalna), co najmniej dwie kolumny z tonami w Hz.
       Przykład wiersza: 2024-05-15 13:00;12,5;3,214;5,402
 
-  stetoskop model <model> <wyniki> [--pomiary tony.csv] [--blad 0,02] [--zdrowe-do <data>] [--mimo-to] [--json]
+  stetoskop model <model> <wyniki> [--pomiary tony.csv] [--ciezarek <gramy>] [--blad 0,02] [--zdrowe-do <data>]
+                  [--paszport] [--mimo-to] [--json]
       Uszkodzenie w Twojej części policzonej w innym programie. Pary plików:
-      Nastran BDF + OP2 albo F06, Ansys CDB + RST, CalculiX INP + FRD. Tylko elementy bryłowe.
+      Nastran BDF + OP2 albo F06, Ansys CDB + RST, CalculiX INP + FRD. Bryły, blachy i (z Nastrana) belki.
+      Bez plików: plaskownik:300x30x5:stal, czyli wymiary w mm i materiał.
       tony.csv: stan;temperatura;ton1;ton2;... z wierszami „zdrowy” i „teraz”. --blad to błąd pomiaru w %.
+      --paszport mówi, gdzie na zdrowej części przykleić ciężarki, żeby później rozróżnić miejsca, które brzmią tak samo.
+
+  stetoskop nagrania <katalog> --model <model> [--zapisz tony.csv] [--ciezarek <gramy>] [--tonow 14]
+      Nagrania stuknięć (WAV, M4A) na tony.csv. Nazwy: „zdrowy 1 20,5C.wav”, „teraz 1 21C.m4a”.
+      Model tak jak wyżej, dwa pliki po przecinku. Cała próba krok po kroku: docs/PROBA.md
 
   stetoskop pudełko przygotuj | start [--konfig pudelko.json]
       Czujnik na Raspberry Pi: mierzy co godzinę, uczy się pogody, wysyła alarm. Opis: pudelko/CZYTAJ.md
@@ -29,7 +36,11 @@ Prototyp badawczy. Nie służy do decyzji o bezpieczeństwie konstrukcji.`;
 const POLECENIA = {
   otwórz: ['otworz', { port: true, 'bez-przegladarki': false }],
   monitor: ['monitor', { 'zdrowe-do': true, json: false }],
-  model: ['model', { pomiary: true, blad: true, 'zdrowe-do': true, 'mimo-to': false, json: false }],
+  model: [
+    'model',
+    { pomiary: true, ciezarek: true, blad: true, 'zdrowe-do': true, paszport: false, 'mimo-to': false, json: false },
+  ],
+  nagrania: ['nagrania', { model: true, zapisz: true, ciezarek: true, tonow: true, 'mimo-to': false }],
   pudełko: ['pudelko', { konfig: true, katalog: true, dni: true, uszkodzenie: true, wielkosc: true, ziarno: true }],
 };
 const INNE_NAZWY = { otworz: 'otwórz', open: 'otwórz', pudelko: 'pudełko' };
