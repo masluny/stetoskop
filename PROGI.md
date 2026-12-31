@@ -163,3 +163,16 @@ ale sprawdzał to tylko bez ciężarków. Teraz sprawdza każdy zestaw. Miejsca 
 Nowy zestaw: te same sześć części (bryły i blachy) i stojak, po 50 nowych uszkodzeń, ziarna od 71000 do 77000. Warunki dla ciężarków te same cztery co wyżej, a do tego:
 na żadnej części dwa ciężarki nie mogą trafiać rzadziej niż żaden. Uwaga: przyczynę znalazłem, patrząc na zdrowy korbowód z ciężarkami, więc dla tej jednej części test jest mniej niezależny.
 Warunku o wielkości ubytków nie powtarzam, bo nic w nim nie zmieniłem.
+
+## Próba na metalu (zapisane 31.12.2026, przed jakimkolwiek prawdziwym nagraniem)
+Płaskownik stalowy ok. 300 × 30 × 5 mm nacinany piłką od wąskiego boku, nagrywany telefonem albo komputerem. Przebieg: `docs/PROBA.md`. Liczy się pierwszy przebieg.
+- próba zerowa (zdrowy płaskownik nagrany drugi raz): brak alarmu,
+- nacięcie 4 mm: wykryte, rodzaj „pęknięcie”,
+- bez ciężarków: jedna z trzech plam do 10 mm od prawdy wzdłuż płaskownika, z dokładnością do odbicia lustrzanego,
+- z dwoma ciężarkami: pierwsza plama do 10 mm od prawdy, we właściwej połowie,
+- długość: w podanym przedziale albo z błędem do 2 mm.
+
+### Wynik testu `test-magnes2` (otwarty raz, 13:12)
+Cztery z pięciu warunków spełnione: pierwsze miejsce trafione w 206 z 259 (79,5%, bez ciężarków 66,4%), prawda w obszarze w 212 z 259 (81,9%), na żadnej części nie gorzej niż bez ciężarków.
+Korbowód: 16 → 25 → 24 z 44 zamiast wcześniejszego 15 → 26 → 17 z 48. Nie przeszła mediana obszaru: z 3,2% do 1,7%, czyli 1,9 raza zamiast 2.
+Belki, bez warunku: z dwoma ciężarkami prawda leżała w podanym obszarze tylko w 33 z 47 przypadków. Obszar jest tam za wąski.

@@ -1,5 +1,5 @@
 /* Ile daje pomiar z ciężarkiem na cudzym modelu. node ocena-magnes.js zestaw część [zapisz]
-   zestaw: kal-magnes (wspornik, plyta) albo test-magnes (korbowod, dzwignia, wal; otwierany raz, warunki w PROGI.md) */
+   zestaw: kal-magnes (wspornik, plyta) albo test-magnes i test-magnes2 (części testowe; każdy otwierany raz, warunki w PROGI.md) */
 const fs = require('fs');
 const S = require('./obce.js');
 const W = require('../silnik/wnioski.js');
@@ -16,7 +16,7 @@ const n = S.ile,
   ROD = S.rodzina(cz);
 const mg = S.czyt('magnes-' + cz);
 const kgj = M.E > 1e9 ? 1 : 1000;
-const ZIARNO = { 'kal-magnes': 41e6, 'test-magnes': 47e6 }[zest];
+const ZIARNO = { 'kal-magnes': 41e6, 'test-magnes': 47e6, 'test-magnes2': 53e6 }[zest];
 const Qc = new Map();
 const punkty = (p) => {
   const k = p.join();

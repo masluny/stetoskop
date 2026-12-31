@@ -54,9 +54,42 @@ Na zestawie do strojenia wzór bez żadnych dopasowanych stałych przewidywał z
 
 **Bezpieczniki.** Jest osobna hipoteza „wszystkie tony przesunęły się tak samo” (temperatura, inny materiał). Jeśli żadna hipoteza nie tłumaczy pomiaru na poziomie 99,9%, program mówi, że wzór nie pasuje do jednego uszkodzenia.
 
+## 7a. Blachy i belki
+W cudzym modelu blacha to sama powierzchnia z podaną grubością h, a belka to linia z polem i momentami przekroju (`silnik/cienkie.js`). Oprócz przemieszczeń potrzebne są wtedy obroty węzłów.
+
+**Siły z obrotów.** W każdym elemencie powłoki program liczy siły w płaszczyźnie N = h·D·sym∇u i momenty M = h³/12·D·sym∇(θ × n). Energia jest sprawdzana tak samo jak w bryłach. Obrót węzła wokół normalnej prawie nic nie kosztuje, więc solwery zostawiają go byle jakim, a na zakrzywionej blasze zaburza on zginanie. Tam, gdzie powierzchnia jest gładka, program zastępuje go obrotem wynikającym z przemieszczeń (½ rot u).
+
+**Szczelina na wylot.** Z każdego miejsca program idzie po prostej wzdłuż rozwiniętej powierzchni, przez granice elementów i łagodne zagięcia, aż do końca szczeliny, krawędzi blachy albo ostrego styku. Dla szczeliny o długości 2c uwolniona energia odpowiada podatnościom:
+
+| Obciążenie | Podatność |
+|---|---|
+| rozciąganie N (Griffith) | 2πc²/(E·h) |
+| zginanie M (Sih, Paris, Erdogan) | 24πc²/(E·h³) · g, gdzie g maleje od 1 (gruba płyta) do (1+ν)/(3+ν) (cienka) |
+| skręcanie, szczelina wewnątrz | 24πc²/(E·h³) / (1 + c/(0,4(1+ν)h)) |
+
+Ostatni wzór wyprowadziłem przy tej okazji. Jednorodny moment skręcający spełnia warunki brzegowe szczeliny w cienkiej płycie, więc ulga bierze się tylko z pasa o szerokości 0,63h wzdłuż jej brzegów, jak w skręcaniu cienkiego paska. Rośnie z długością szczeliny, a nie z jej kwadratem. Z poprzednim wzorem przewidywane zmiany tonów były na panelu do strojenia 5 razy za duże, a korelacja z solverem bryłowym wynosiła 0,75. Z tym wychodzi 0,98 i skala 1,0 bez żadnej dopasowanej stałej.
+
+**Ubytek** to koło, z którego zniknęła połowa grubości, z ulgą dla otoczenia według Eshelby'ego. **Belka** ma pęknięcie od jednego z czterech boków; podatności na rozciąganie i zginanie pochodzą z całek F₁² i F₂² (Tada, Paris, Irwin), a prawdziwy przekrój zastępuje prostokąt o tym samym polu i momentach.
+
+**Tony, które się zamieniają.** Skrętny i zginający ton potrafią leżeć 2% od siebie, a w prawdziwej sztuce, o wymiarach innych o 1%, w odwrotnej kolejności. Dla takich par program sprawdza oba przypisania i waży je zgodnością ze zdrową częścią.
+
+## 7b. Ciężarki: jak rozróżnić miejsca, które brzmią tak samo
+Uszkodzenie w miejscu i w jego lustrzanym odbiciu przesuwa tony jednakowo, ale inaczej zmienia kształty drgań. Ciężarek m w punkcie p obniża ton i o ok. ½·m·|φᵢ(p)|², więc słyszy właśnie kształt (`silnik/magnes.js`). Porównywana jest ta sama część z tym samym ciężarkiem, gdy była zdrowa i teraz.
+
+Pierwsza wersja zakładała, że ciężarek można zdjąć i przykleić znowu w zaznaczonym miejscu. Nie działała: przesunięcie o 0,3 mm zmieniało tony na małym wsporniku o ok. 2·10⁻³, a szukany efekt to 3·10⁻⁴. Dlatego ciężarki klei się raz, na zdrowej części, i zdejmuje dopiero przy badaniu. Każdy zestaw jest wtedy dokładnie taki sam jak przedtem. Jeśli pomiary z ciężarkami do niczego nie pasują, program zakłada, że któryś odpadł, i ich nie używa.
+
+Miejsca wybiera symulacja: losuje uszkodzenia, sprawdza, z czym by je pomylono, i szuka punktów, które takich pomyłek zostawiają najmniej. Szansę pomylenia dwóch miejsc ogranicza exp(−d²/8), gdzie d to różnica przewidywań w jednostkach błędu. Tonom, które z ciężarkiem zbliżają się do siebie na mniej niż 3,5%, program w tym pomiarze prawie nie ufa, bo zaczynają się mieszać.
+
 ## 8. Tony bez uderzania
 Pudełko (`pudelko/`, `silnik/oma.js`) słucha drgań od wiatru i ruchu.
 1. **Zegar.** Częstotliwość próbkowania ADXL355 różni się między egzemplarzami o ±1,4% i zmienia z temperaturą do ±1,2%. Prosta poprowadzona przez znaczniki czasu z komputera mierzy ją z dokładnością ok. 0,001%.
 2. **Ton.** Częstotliwość, tłumienie, moc i tło dopasowane największą wiarygodnością do nieuśrednionego widma (metoda Whittle'a). Błąd z 9 minut to ok. 0,15%, blisko granicy teoretycznej.
 3. **Odrzucanie.** Ton węższy niż rozdzielczość zapisu to maszyna, nie konstrukcja. Ton niepewny zostaje pusty.
 4. Dalej działa ten sam monitoring co w punkcie 5.
+
+## 9. Tony z nagrania stukania
+`stetoskop nagrania` i przycisk „Wczytaj nagrania” zamieniają dźwięk na tabelę tonów (`silnik/nagrania.js`).
+1. **Ton.** W każdym stuknięciu program dopasowuje gasnące sinusoidy bezpośrednio do przebiegu, a nie do widma.
+2. **Które tony są ważne.** Znane są tony z modelu, więc szuka ich, a nie wszystkiego, co słychać. Przypisanie rosnących list tonów robi programowanie dynamiczne, z karą za tony brakujące i ciche.
+3. **Odrzucanie.** Ton, który między sesjami skacze 5 razy bardziej niż pozostałe, nie należy do części. Dwa tony modelu, z których słychać tylko jeden, wypadają oba.
+4. Płaskownik nie potrzebuje cudzego modelu: `silnik/plaskownik.js` liczy jego drgania na jednej warstwie kostek 20-węzłowych. Zwykła teoria cienkiej płyty zawyżała ton skrętny o 4% i zamieniała kolejność tonów.

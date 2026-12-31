@@ -28,10 +28,10 @@ Wyłącz zasilanie. Numery pinów Pi to numery fizyczne na złączu 40-pinowym.
 DS18B20: zasilanie do pinu 1 (3,3 V), masa do pinu 9, dane do pinu 7 (GPIO 4), rezystor 4,7 kΩ między danymi a 3,3 V.
 
 ## Uruchomienie
-Skopiuj na Pi paczkę `stetoskop-3.0.0.tgz` (powstaje poleceniem `npm pack`), a potem na Pi:
+Skopiuj na Pi paczkę `stetoskop-3.1.0.tgz` (powstaje poleceniem `npm pack`), a potem na Pi:
 ```
-tar -xzf stetoskop-3.0.0.tgz package/pudelko/instalacja.sh
-bash package/pudelko/instalacja.sh stetoskop-3.0.0.tgz
+tar -xzf stetoskop-3.1.0.tgz package/pudelko/instalacja.sh
+bash package/pudelko/instalacja.sh stetoskop-3.1.0.tgz
 ```
 Skrypt włącza SPI, instaluje program, tworzy `~/stetoskop/pudelko.json` i usługę, która startuje razem z Pi. O hasło administratora pyta systemowe `sudo`. Na końcu sprawdza czujnik: leżący płasko powinien pokazać ok. 1 g na jednej osi.
 

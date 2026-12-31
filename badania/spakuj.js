@@ -99,6 +99,7 @@ S.nastepny = {
 };
 S.pod = cz('pod');
 S.obce = cz('wynik-obce');
+S.import2 = cz('wynik-import2');
 const o = cz('wynik-lopatka-odmienna').wyn.filter((x) => x.u.typ === 'pekniecie');
 S.odmienna = { ile: o.length, wykryte: o.filter((x) => x.lB > 2.996).length, bl: med(o.map((x) => x.bl)) };
 S.belki = require('../badania/belka.js').rzeczywiste();

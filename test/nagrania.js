@@ -134,6 +134,26 @@ p = run('model', MOD[1], '--pomiary', 'tony.csv', '--blad', '0,01', '--json');
   );
   ok('nacięcie 4 mm: długość w podanym przedziale', w.wielkosc.od < 4.4 && w.wielkosc.doo > 3.6, w.wielkoscOpis);
 }
+{
+  // próba zerowa: ta sama sztuka nagrana drugi raz, o 3 °C cieplej, ma nie dać alarmu
+  const zero = path.join(D, 'zero');
+  fs.mkdirSync(zero);
+  for (const f of fs.readdirSync(kat))
+    if (f.startsWith('zdrowy')) fs.copyFileSync(path.join(kat, f), path.join(zero, f));
+  [22.9, 23.2, 23.0].forEach((T, i) =>
+    fs.writeFileSync(
+      path.join(zero, `teraz ${i + 1} ${String(T).replace('.', ',')}C.wav`),
+      St.wav(St.nagranie(r, c.zdrowy.slice(0, 14), ksz, { dT: T - 20 })),
+    ),
+  );
+  const a = run('nagrania', 'zero', ...MOD, '--zapisz', 'zero.csv');
+  p = run('model', MOD[1], '--pomiary', 'zero.csv', '--blad', '0,02');
+  ok(
+    'próba zerowa: bez alarmu',
+    a.status === 0 && p.status === 0 && /Bez uszkodzenia/.test(p.stdout),
+    p.stdout.split('\n').find((l) => /uszkodz/.test(l)),
+  );
+}
 // ───────── złe nagrania ─────────
 const pusty = path.join(D, 'pusty');
 fs.mkdirSync(pusty);

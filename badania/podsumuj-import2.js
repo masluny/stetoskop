@@ -49,6 +49,7 @@ for (const [rodz, duze, opis, blisko] of [
   war(g, `${opis} wykryte ≥ 90%`, ul(o.duze) >= 0.9, p(o.duze));
   if (rodz === 'blacha') {
     o.rodzaj = ile(D, (w) => w.naj === w.typ);
+    o.rodzajUbytku = ile(T('ubytek'), (w) => w.naj === w.typ);
     war(g, 'rodzaj ≥ 80%', ul(o.rodzaj) >= 0.8, p(o.rodzaj));
   }
   for (const [t, n] of [
@@ -70,52 +71,80 @@ for (const [rodz, duze, opis, blisko] of [
     `${pr(o.blad3)} (pierwsza: ${pr(o.blad1)})`,
   );
 }
-// ciężarki
-const cz = (rodz) => {
-  const R = S.RODZINY[rodz].test.map((c) => S.czyt(`wynik-magnes-${c}-test-magnes`));
-  const D = R.flatMap((r) => r.wyn.filter((w) => w.wykryte).map((w) => ({ ...w, czesc: r.czesc })));
-  const z = [0, 1, 2].map((k) => ({
-    pierwsza: ile(D, (w) => w.m[k].bl1 < 0.25),
-    trzy: ile(D, (w) => w.m[k].bl3 < 0.25),
-    wObszarze: ile(D, (w) => w.m[k].w),
-    obszar: med(D.map((w) => w.m[k].obszar)),
-    blad1: med(D.map((w) => w.m[k].bl1)),
-  }));
-  return { D, z, czesci: R.map((r) => ({ czesc: r.czesc, z: [0, 2].map((k) => ile(r.wyn.filter((w) => w.wykryte), (w) => w.m[k].bl1 < 0.25)) })) }; // prettier-ignore
+// ciężarki: pierwszy test i test po poprawce
+const ciezarki = (zest, g, klucz) => {
+  const cz = (rodz) => {
+    const R = S.RODZINY[rodz].test.map((c) => S.czyt(`wynik-magnes-${c}-${zest}`));
+    const D = R.flatMap((r) => r.wyn.filter((w) => w.wykryte).map((w) => ({ ...w, czesc: r.czesc })));
+    const z = [0, 1, 2].map((k) => ({
+      pierwsza: ile(D, (w) => w.m[k].bl1 < 0.25),
+      trzy: ile(D, (w) => w.m[k].bl3 < 0.25),
+      wObszarze: ile(D, (w) => w.m[k].w),
+      obszar: med(D.map((w) => w.m[k].obszar)),
+      blad1: med(D.map((w) => w.m[k].bl1)),
+    }));
+    const czesci = R.map((r) => {
+      const A = r.wyn.filter((w) => w.wykryte);
+      return {
+        czesc: r.czesc,
+        z: [0, 1, 2].map((k) => ile(A, (w) => w.m[k].bl1 < 0.25)),
+        obszar: [0, 1, 2].map((k) => med(A.map((w) => w.m[k].obszar))),
+        wObszarze: ile(A, (w) => w.m[2].w),
+      };
+    });
+    return { D, z, czesci };
+  };
+  const [a, b, c] = ['bryla', 'blacha', 'belka'].map(cz);
+  const suma = (f) => [0, 1, 2].map((k) => [a, b].map((q) => f(q.z[k])).reduce(([x, y], [u, v]) => [x + u, y + v]));
+  const M = (out[klucz] = {
+    pierwsza: suma((q) => q.pierwsza),
+    wObszarze: suma((q) => q.wObszarze),
+    obszar: [0, 1, 2].map((k) => med([...a.D, ...b.D].map((w) => w.m[k].obszar))),
+    bryla: { z: a.z, czesci: a.czesci },
+    blacha: { z: b.z, czesci: b.czesci },
+    belka: { z: c.z, czesci: c.czesci },
+  });
+  const zysk = ul(M.pierwsza[2]) - ul(M.pierwsza[0]);
+  war(
+    g,
+    'pierwsze miejsce trafione w ≥ 75%',
+    ul(M.pierwsza[2]) >= 0.75,
+    `${p(M.pierwsza[2])}, bez ciężarków ${p(M.pierwsza[0])}`,
+  );
+  war(
+    g,
+    'o ≥ 10 punktów częściej niż bez',
+    zysk >= 0.1,
+    `${zysk < 0 ? '−' : '+'}${Math.abs(100 * zysk)
+      .toFixed(1)
+      .replace('.', ',')} pkt`,
+  );
+  war(
+    g,
+    'mediana obszaru ≥ 2 razy mniejsza',
+    M.obszar[2] <= 0.5 * M.obszar[0],
+    `${pr(M.obszar[0])} → ${pr(M.obszar[1])} → ${pr(M.obszar[2])}`,
+  );
+  war(g, 'prawda w obszarze „90%” ≥ 80%', ul(M.wObszarze[2]) >= 0.8, p(M.wObszarze[2]));
+  const C = [...a.czesci, ...b.czesci, ...c.czesci];
+  if (klucz === 'ciezarki2') {
+    const gorsze = C.filter((q) => q.z[2][0] < q.z[0][0]).map((q) => q.czesc);
+    war(
+      g,
+      'na żadnej części nie gorzej niż bez',
+      !gorsze.length,
+      gorsze.length ? 'gorzej: ' + gorsze.join(', ') : 'żadna',
+    );
+  }
+  console.log(
+    C.map(
+      (q) =>
+        `  ${q.czesc}: ${q.z.map((v) => v[0]).join(' → ')} z ${q.z[0][1]}, obszar ${q.obszar.map(pr).join(' → ')}, prawda w obszarze ${q.wObszarze[0]}`,
+    ).join('\n'),
+  );
 };
-const [a, b, c] = ['bryla', 'blacha', 'belka'].map(cz);
-const suma = (f) => [0, 1, 2].map((k) => [a, b].map((q) => f(q.z[k])).reduce(([x, y], [u, v]) => [x + u, y + v]));
-const M = (out.ciezarki = {
-  pierwsza: suma((q) => q.pierwsza),
-  wObszarze: suma((q) => q.wObszarze),
-  obszar: [0, 1, 2].map((k) => med([...a.D, ...b.D].map((w) => w.m[k].obszar))),
-  bryla: { z: a.z, czesci: a.czesci },
-  blacha: { z: b.z, czesci: b.czesci },
-  belka: { z: c.z, czesci: c.czesci },
-});
-const g = 'Ciężarki';
-war(
-  g,
-  'pierwsze miejsce trafione w ≥ 75%',
-  ul(M.pierwsza[2]) >= 0.75,
-  `${p(M.pierwsza[2])}, bez ciężarków ${p(M.pierwsza[0])}`,
-);
-war(
-  g,
-  'o ≥ 10 punktów częściej niż bez',
-  ul(M.pierwsza[2]) - ul(M.pierwsza[0]) >= 0.1,
-  `+${(100 * (ul(M.pierwsza[2]) - ul(M.pierwsza[0]))).toFixed(1).replace('.', ',')} pkt`,
-);
-war(
-  g,
-  'mediana obszaru ≥ 2 razy mniejsza',
-  M.obszar[2] <= 0.5 * M.obszar[0],
-  `${pr(M.obszar[0])} → ${pr(M.obszar[1])} → ${pr(M.obszar[2])}`,
-);
-war(g, 'prawda w obszarze „90%” ≥ 80%', ul(M.wObszarze[2]) >= 0.8, p(M.wObszarze[2]));
-console.log(
-  'belki z ciężarkami:',
-  c.z.map((q) => `${p(q.pierwsza)} obszar ${pr(q.obszar)} prawda ${p(q.wObszarze)}`).join(' → '),
-);
+ciezarki('test-magnes', 'Ciężarki', 'ciezarki');
+if (fs.existsSync(`${S.K}/dane/wynik-magnes-wal-test-magnes2.json`))
+  ciezarki('test-magnes2', 'Ciężarki po poprawce', 'ciezarki2');
 out.warunki = WAR;
 fs.writeFileSync(S.K + '/dane/wynik-import2.json', JSON.stringify(out, null, 1));

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Instalacja pudełka na Raspberry Pi OS (Bookworm lub nowszy). Uruchom jako zwykły użytkownik: bash instalacja.sh stetoskop-3.0.0.tgz
+# Instalacja pudełka na Raspberry Pi OS (Bookworm lub nowszy). Uruchom jako zwykły użytkownik: bash instalacja.sh stetoskop-3.1.0.tgz
 set -euo pipefail
 
 paczka="${1:-}"
-[ -f "$paczka" ] || { echo "Podaj plik paczki, np. bash instalacja.sh stetoskop-3.0.0.tgz"; exit 1; }
+[ -f "$paczka" ] || { echo "Podaj plik paczki, np. bash instalacja.sh stetoskop-3.1.0.tgz"; exit 1; }
 [ "$(id -u)" -ne 0 ] || { echo "Uruchom bez sudo. O hasło zapytam, gdy będzie potrzebne."; exit 1; }
 paczka="$(readlink -f "$paczka")"
 katalog="$HOME/stetoskop"

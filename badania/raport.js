@@ -1,4 +1,4 @@
-// Wstawia wyniki do README.md (najnowszy test i KW51) oraz do docs/HISTORIA.md (wszystkie testy po kolei)
+// Wstawia wyniki do README.pl.md (najnowsze testy i KW51), krótką tabelę do README.md i wszystkie testy po kolei do docs/HISTORIA.md
 const fs = require('fs'),
   cz = (f) => JSON.parse(fs.readFileSync(__dirname + '/../dane/' + f + '.json')),
   pl = (v, d = 1) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d }),
@@ -139,6 +139,34 @@ ${X.warunki.map((w) => `| ${w.n} | ${w.s.replace(/(\d)\.(\d)/g, '$1,$2')} | ${w.
 ${X.czesci.map((c) => `| ${NC[c.czesc]} | ${u2(c.wykryte)} | ${u2(c.rodzaj)} | ${u2(c.wObszarze)} |`).join('\n')}
 
 Wykrywanie zależy od wielkości: pęknięcia mniejsze niż 6% wymiaru części (L) wykrywa w ${u2(X.progi[0].slice(2))}, większe niż 12% w ${u2(X.progi[3].slice(2))}. Pierwsze wskazane miejsce bywa odbiciem prawdziwego po drugiej stronie części, dlatego program podaje kilka.`;
+const I = cz('wynik-import2');
+const NC2 = { ...NC, kadlub: 'Kadłub', skrzynka: 'Skrzynka', wirnik: 'Łopata wentylatora', stojak: 'Stojak z prętów' };
+const p1 = (v) => pl(100 * v, 1) + '%';
+const warunki = (grupy) =>
+  '| Warunek zapisany przed testem | Wynik | |\n|---|---|---|\n' +
+  I.warunki
+    .filter((w) => grupy.includes(w.grupa))
+    .map((w) => `| ${w.grupa}: ${w.n} | ${w.s} | ${w.ok ? 'spełniony' : '**nie spełniony**'} |`)
+    .join('\n');
+const C2 = I.ciezarki2,
+  czM = [...C2.bryla.czesci, ...C2.blacha.czesci, ...C2.belka.czesci];
+const import2 = `### Blachy i belki (Nastran)
+Fragment kadłuba z podłużnicami, dźwigar skrzynkowy, skręcona łopata wentylatora i przestrzenny stojak z prętów. Program dostał powłoki i belki z MYSTRANA, a uszkodzenia policzył solver bryłowy z prawdziwą szczeliną w blasze. Strojenie na trzech innych częściach. Test otwarty raz.
+
+${warunki(['Blachy', 'Belki'])}
+
+| Część | Wykryte | Rodzaj trafiony | Prawda w obszarze 90% | Obszar do obejrzenia |
+|---|---|---|---|---|
+${[...I.blacha.czesci, ...I.belka.czesci].map((c) => `| ${NC2[c.czesc]} | ${u2(c.wykryte)} | ${c.czesc === 'stojak' ? 'szuka tylko pęknięć' : u2(c.rodzaj)} | ${u2(c.wObszarze)} | ${p1(c.obszar)} |`).join('\n')}
+
+### Ciężarki, które rozróżniają podobne miejsca
+Dwa ciężarki po ok. 1,5% masy części, przyklejone na zdrowej sztuce tam, gdzie wskazał program. W pierwszym teście jeden warunek z czterech nie przeszedł (prawda w obszarze „90%”: ${u2(I.ciezarki.wObszarze[2])}), a na korbowodzie drugi ciężarek szkodził. Po poprawce powstał nowy zestaw uszkodzeń, też otwarty raz:
+
+${warunki(['Ciężarki po poprawce'])}
+
+| Część | Pierwsze miejsce trafione: bez, z jednym, z dwoma | Obszar do obejrzenia: bez, z jednym, z dwoma |
+|---|---|---|
+${czM.map((c) => `| ${NC2[c.czesc]} | ${c.z.map((v) => v[0]).join(' → ')} z ${c.z[0][1]} | ${c.obszar.map(p1).join(' → ')} |`).join('\n')}`;
 const OSTATNI = 'test3';
 const S = [3, 10]
     .map((k) => {
@@ -163,14 +191,17 @@ Pęknięcie w łopatce wykrywane w 90% przypadków przy pomiarze ${S}. Łopatka 
 
 ${obce}
 
+${import2}
+
 ${kw}
 
 ### Co nie wychodzi
 - Kąt pęknięcia na tarczy: miejsca θ i θ+180° brzmią tak samo przy dowolnej liczbie magnesów, więc program zawsze podaje dwa.
 - Samo wykrywanie w warunkach laboratoryjnych: prostsze metody są równie dobre. Przewagę model ma na moście i tam, gdzie pytamy „co i gdzie”.
 - W samym wskazaniu miejsca klasyczne porównanie wzorców (Cawley i Adams, MDLAC) jest na łopatce tak samo dokładne.
-- Rodzaj uszkodzenia w cudzym modelu: mały ubytek na korbowodzie program myli z pęknięciem w 8 z 20 przypadków.`;
-const F = __dirname + '/../README.md',
+- Rodzaj uszkodzenia w cudzym modelu: mały ubytek na korbowodzie program myli z pęknięciem w 8 z 20 przypadków, a ubytek grubości blachy w ${I.blacha.rodzajUbytku[1] - I.blacha.rodzajUbytku[0]} z ${I.blacha.rodzajUbytku[1]}.
+- Pręty z dwoma ciężarkami: obszar „90%” obejmował prawdę tylko w ${u2(C2.belka.z[2].wObszarze)}, czyli jest za wąski.\n- Bardzo długie pęknięcia blachy, po których jej płat drga osobno: program je słyszy, ale miejsce wskazuje słabo.`;
+const F = __dirname + '/../README.pl.md',
   R = fs.readFileSync(F, 'utf8');
 fs.writeFileSync(
   F,
@@ -200,4 +231,48 @@ ${tab('test3')}
 ${pokrycie('test3')}
 `,
 );
+{
+  // krótka tabela po angielsku
+  const G = __dirname + '/../README.md';
+  const T3 = OB.map((o) => {
+    const w = cz(`wynik-${o}-${OSTATNI}`),
+      L = w.wyn.filter((x) => x.lB > w.prog);
+    const M = o === 'tarcza' ? L.filter((x) => x.kat.length === 3).map((x) => x.kat[1].w90) : L.filter((x) => x.w90 !== null).map((x) => x.w90); // prettier-ignore
+    return {
+      w: [L.length, w.wyn.length],
+      f: [w.zdr.filter((q) => q.lB > w.prog).length, w.zdr.length],
+      m: [M.filter(Boolean).length, M.length],
+    };
+  });
+  const sum = (k) => T3.reduce(([a, b], q) => [a + q[k][0], b + q[k][1]], [0, 0]);
+  const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const r = ([a, b]) => `${Math.round((100 * a) / b)}% (${a} of ${b})`;
+  const f = ([a, b]) => `${a} of ${b}`;
+  const w = [
+    ['Compressor blade, brake disc, viaduct (built in)', sum('w'), sum('m'), sum('f')],
+    ['Three solid parts imported from Nastran and CalculiX', plus(plus(X.czesci[0].wykryte, X.czesci[1].wykryte), X.czesci[2].wykryte), plus(X.miejsce.pekniecie, X.miejsce.ubytek), X.falszywe],
+    ['Three sheet-metal parts imported from Nastran', I.blacha.wykryte, plus(I.blacha.miejsce.pekniecie, I.blacha.miejsce.ubytek), I.blacha.falszywe],
+    ['A space frame of beams imported from Nastran', I.belka.wykryte, I.belka.miejsce.pekniecie, I.belka.falszywe],
+  ]; // prettier-ignore
+  const A = I.warunki.filter((q) => q.grupa !== 'Ciężarki'),
+    zle = A.filter((q) => !q.ok);
+  // niespełnione warunki słowami; brak tłumaczenia ma zatrzymać raport, a nie przemilczeć warunek
+  const kr = (q) => q.s.replace(/(\d),(\d)/g, '$1.$2').replace(' z ', ' of ');
+  const EN = {
+    'wielkość ubytków w przedziale „90%” ≥ 80%': (q) => `the size of lost material in sheet metal was inside the stated range in ${kr(q)} instead of 80%`,
+    'mediana obszaru ≥ 2 razy mniejsza': () => `two weights shrank the area to inspect ${(C2.obszar[0] / C2.obszar[2]).toFixed(1)} times instead of twice`,
+  }; // prettier-ignore
+  const en = `| Sealed test | Damage found | True spot inside the “90%” region | False alarms |
+|---|---|---|---|
+${w.map((q) => `| ${q[0]} | ${r(q[1])} | ${r(q[2])} | ${f(q[3])} |`).join('\n')}
+
+The damage ranges from barely audible to large, so 100% found is not expected. With two glued weights the first spot named was right in ${r(C2.pierwsza[2])} instead of ${r(C2.pierwsza[0])}, and the area to inspect shrank from ${(100 * C2.obszar[0]).toFixed(1)}% to ${(100 * C2.obszar[2]).toFixed(1)}% of the surface.
+
+${zle.length ? `Of the ${A.length} conditions registered for the newest tests, ${A.length - zle.length} were met. Missed: ${zle.map((q) => EN[q.n](q)).join('; ')}.` : `All ${A.length} conditions registered for the newest tests were met.`} All results, including the first attempts, are in [\`README.pl.md\`](README.pl.md) and [\`PROGI.md\`](PROGI.md).`;
+  const R2 = fs.readFileSync(G, 'utf8');
+  fs.writeFileSync(
+    G,
+    R2.replace(/<!--t-->[\s\S]*<!--\/t-->/, () => '<!--t-->\n' + en + '\n<!--/t-->'),
+  );
+}
 console.log(txt);

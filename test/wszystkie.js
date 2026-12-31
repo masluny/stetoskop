@@ -1,7 +1,6 @@
 // Uruchamia wszystkie testy równolegle (domyślnie 4 naraz). npm test | npm run test:szybkie
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const path = require('path');
-const fs = require('fs');
 
 const SZYBKIE = [
   ['powloka.js'],
@@ -30,7 +29,16 @@ const WOLNE = [
   ['sluch.js', '10', 'szum'],
   ['sluch.js', '6', 'masa'],
 ];
-const PYTHON = process.env.PYTHON || path.join(process.env.HOME || '', 'dev/ripple/.venv/bin/python');
+// Python: ten ze zmiennej PYTHON albo pierwszy, który ma to, czego test potrzebuje
+const KANDYDACI = [
+  process.env.PYTHON,
+  path.join(process.env.HOME || '', 'dev/ripple/.venv/bin/python'),
+  'python3',
+  'python',
+].filter(Boolean);
+const python = (moduly) => KANDYDACI.find((p) => spawnSync(p, ['-c', 'import ' + moduly]).status === 0);
+const NAUKOWY = python('numpy, scipy'),
+  ZWYKLY = python('struct, json');
 
 const zadania = [...SZYBKIE, ...(process.argv[2] === 'szybkie' ? [] : WOLNE)].map((a) => ({
   nazwa: a.join(' '),
@@ -38,16 +46,17 @@ const zadania = [...SZYBKIE, ...(process.argv[2] === 'szybkie' ? [] : WOLNE)].ma
   arg: [path.join(__dirname, a[0]), ...a.slice(1)],
 }));
 if (process.argv[2] !== 'szybkie') {
-  if (fs.existsSync(PYTHON))
+  if (NAUKOWY)
     zadania.push({
       nazwa: 'prawda/test_bryla.py',
-      cmd: PYTHON,
+      cmd: NAUKOWY,
       arg: ['-B', path.join(__dirname, '../prawda/test_bryla.py')],
     });
   else console.log('pominięty: prawda/test_bryla.py (ustaw PYTHON na interpreter z numpy i scipy)');
 }
 
-zadania.push({ nazwa: 'czujnik.py', cmd: 'python3', arg: ['-B', path.join(__dirname, 'czujnik.py')] });
+if (ZWYKLY) zadania.push({ nazwa: 'czujnik.py', cmd: ZWYKLY, arg: ['-B', path.join(__dirname, 'czujnik.py')] });
+else console.log('pominięty: czujnik.py (nie ma Pythona 3)');
 
 let bledy = 0;
 const start = Date.now();

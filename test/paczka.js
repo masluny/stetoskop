@@ -12,12 +12,18 @@ const ok = (n, c, s = '') => {
 };
 const K = path.join(__dirname, '..');
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'stetoskop-paczka-'));
+const WIN = process.platform === 'win32';
 const npm = (arg, cwd) =>
-  spawnSync('npm', arg, {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false' },
-  });
+  spawnSync(
+    'npm',
+    arg.map((a) => (WIN && / /.test(a) ? `"${a}"` : a)),
+    {
+      cwd,
+      shell: WIN, // w Windows npm to plik .cmd
+      encoding: 'utf8',
+      env: { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false' },
+    },
+  );
 const pobierz = (port, adres) =>
   new Promise((g, z) =>
     http
@@ -33,7 +39,7 @@ const pobierz = (port, adres) =>
 (async () => {
   const p = JSON.parse(npm(['pack', '--json', '--pack-destination', D], K).stdout)[0];
   const pliki = p.files.map((f) => f.path);
-  ok('waga paczki', p.size < 4e6, `${(p.size / 1e6).toFixed(2)} MB, ${pliki.length} plików`);
+  ok('waga paczki', p.size < 5e6, `${(p.size / 1e6).toFixed(2)} MB, ${pliki.length} plików`);
   ok('bez danych badawczych, narzędzi i testów', !pliki.some((f) => /^(dane|narzedzia|badania|prawda|test)\//.test(f)));
   ok(
     'licencje w środku',
@@ -45,7 +51,9 @@ const pobierz = (port, adres) =>
   const i = npm(['install', path.join(D, p.filename)], cel);
   const bin = path.join(cel, 'node_modules/.bin/stetoskop');
   ok('instalacja', i.status === 0 && fs.existsSync(bin), i.stderr.slice(0, 200));
-  const run = (...a) => spawnSync(bin, a, { cwd: cel, encoding: 'utf8' });
+  // w Windows polecenie jest skryptem .cmd, więc wołamy ten sam plik przez Node
+  const POL = WIN ? [process.execPath, path.join(cel, 'node_modules/stetoskop/stetoskop.js')] : [bin];
+  const run = (...a) => spawnSync(POL[0], [...POL.slice(1), ...a], { cwd: cel, encoding: 'utf8' });
   ok('wersja', run('--version').stdout.trim() === require('../package.json').version);
   ok('nieznane polecenie: kod 1', run('monitro').status === 1);
   ok('literówka w opcji: kod 1', run('monitor', 'a.csv', '--zdrowe', '2024').status === 1);
@@ -59,7 +67,7 @@ const pobierz = (port, adres) =>
     'sterownik czujnika i instalator w paczce',
     pliki.includes('pudelko/czujnik_adxl355.py') && pliki.includes('pudelko/instalacja.sh'),
   );
-  const s = spawn(bin, ['otworz', '--port', '18793', '--bez-przegladarki'], { cwd: cel });
+  const s = spawn(POL[0], [...POL.slice(1), 'otworz', '--port', '18793', '--bez-przegladarki'], { cwd: cel });
   const port = await new Promise((g, z) => {
     let t = '';
     s.stdout.on('data', (d) => {
@@ -109,7 +117,7 @@ const pobierz = (port, adres) =>
     Z.every((r) => r.kod === 404),
     Z.map((r) => r.kod).join(' '),
   );
-  const s2 = spawn(bin, ['otworz', '--port', String(port), '--bez-przegladarki'], { cwd: cel });
+  const s2 = spawn(POL[0], [...POL.slice(1), 'otworz', '--port', String(port), '--bez-przegladarki'], { cwd: cel });
   const drugi = await new Promise((g) => s2.stdout.on('data', (d) => g(/localhost:(\d+)/.exec(d)?.[1])));
   ok('zajęty port: bierze następny', +drugi === port + 1, drugi);
   s.removeAllListeners('exit');

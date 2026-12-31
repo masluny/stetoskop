@@ -76,7 +76,7 @@ float cien(vec3 p,float bias){ vec4 q=uLV*vec4(p,1.); vec3 s=q.xyz*.5+.5; if(s.x
 float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); float a=dot(i,vec3(1.,57.,113.)); vec4 h=fract(sin(vec4(a,a+1.,a+57.,a+58.))*43758.5453),g=fract(sin(vec4(a+113.,a+114.,a+170.,a+171.))*43758.5453); vec4 r=mix(h,g,f.z); vec2 s=mix(r.xz,r.yw,f.x); return mix(s.x,s.y,f.y); }
 void main(){ vec3 n=normalize(nn),e=normalize(uEye-w); if(dot(n,e)<0.) n=-n; float s=cien(w+n*.006,.0016),d=max(dot(n,uL),0.)*(1.-s),sk=.5+.5*n.z,fr=pow(1.-max(dot(n,e),0.),3.);
  float ziar=vn(w*90.)*.6+vn(w*210.)*.4; float h=0.; bool jez=k>4.5&&k<5.5; if(k<.5||jez) h=texture(uMapa,q).r; else if(k>1.5&&k<2.5) h=uFil.x; else if(k>2.5&&k<3.5) h=uFil.y; else if(k>7.5) h=q.x*uGrz;
- vec3 baza=vec3(.955,.955,.945)*(.955+.06*ziar); if(k>.5&&k<1.5) baza=vec3(.50,.53,.56); if(k>3.5&&k<4.5) baza=vec3(.13,.14,.16); if(k>4.5&&k<5.5) baza=vec3(.36,.37,.39); if(k>5.5&&k<6.5) baza=vec3(.90,.72,.10); if(k>6.5&&k<7.5) baza=vec3(.16,.27,.42);
+ vec3 baza=vec3(.955,.955,.945)*(.955+.06*ziar)*(k>7.5&&uNoc<.5?.89:1.); if(k>.5&&k<1.5) baza=vec3(.50,.53,.56); if(k>3.5&&k<4.5) baza=vec3(.13,.14,.16); if(k>4.5&&k<5.5) baza=vec3(.36,.37,.39); if(k>5.5&&k<6.5) baza=vec3(.90,.72,.10); if(k>6.5&&k<7.5) baza=vec3(.16,.27,.42);
  float pl=vn(w*17.)*.42+vn(w*43.)*.33+vn(w*120.)*.25; vec3 c;
  if(uTryb>.5&&(k<.5||k>1.5&&k<3.5||jez&&h>.004)){ vec3 r=mix(vec3(.93,.94,.94),mix(vec3(.62,.76,.84),vec3(.07,.20,.36),smoothstep(.0,1.,h)),step(.004,h)); if(uNoc>.5) r=mix(vec3(.22,.18,.32),mix(vec3(.18,.34,.52),vec3(.62,.93,1.),h),step(.004,h)); c=r*(.44+.30*sk+.58*d); }
  else { float dye=h<.003?0.:smoothstep(.30,.66,h+(pl-.5)*.62*(1.-h*.5)); float halo=h<.003?0.:smoothstep(.03,.55,h+(pl-.5)*.24)*.42;
