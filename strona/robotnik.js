@@ -628,10 +628,15 @@ let kolejka = Promise.resolve();
 // ───────── własny model ─────────
 let WL = null;
 // przykłady: nazwa → nazwy, pod którymi czytniki rozpoznają format
-const PRZYKLADY = { korbowod: ['korbowod.inp', 'korbowod.frd'], skrzynka: ['skrzynka.inp', 'skrzynka.frd'] };
+const PRZYKLADY = {
+  korbowod: { pliki: ['korbowod.inp', 'korbowod.frd'] },
+  kadlub: { pliki: ['kadlub.inp', 'kadlub.frd'], gramy: 10 },
+};
 async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
+  let gramyPrzykladu = null;
   if (przyklad) {
     const jakie = PRZYKLADY[przyklad];
+    gramyPrzykladu = jakie.gramy || null;
     const nazwy = ['model', 'drgania', 'tony'].map((k) => `${przyklad}-${k}.txt`);
     const B = await Promise.all(
       nazwy.map((n) =>
@@ -641,7 +646,7 @@ async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
         }),
       ),
     );
-    pliki = jakie.map((nazwa, i) => ({ nazwa, bufor: B[i] }));
+    pliki = jakie.pliki.map((nazwa, i) => ({ nazwa, bufor: B[i] }));
     przyklad = new TextDecoder().decode(B[2]);
   }
   WL = null;
@@ -653,6 +658,7 @@ async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
   // gęstość rysunku: ok. 9 podziałów na wymiar zastępczy części
   const G = Podglad.siatka(B, B.pole > 0 ? 0.035 * sqrt(B.pole) : 0.11 * Math.cbrt(B.V));
   WL = { B, j, G, opis, nr: id };
+  const gramy = plaskownik || !przyklad ? null : gramyPrzykladu;
   const wymiary = [0, 1, 2].map((c) => {
     let a = Infinity,
       b = -Infinity;
@@ -669,6 +675,7 @@ async function wlasnyModel({ pliki, przyklad, plaskownik }, id) {
     G: { P: G.P, N: G.N, dol: G.dol },
     D: Podglad.drgania(B, G),
     csv: przyklad || null,
+    gramy,
   };
 }
 const wlasnaTablica = (id, udzial = 1) => {

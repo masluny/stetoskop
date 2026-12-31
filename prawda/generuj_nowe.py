@@ -17,6 +17,6 @@ def przypadek(a):
         return dict(czesc=n, ziarno=z, typ=typ, E=E, o=o.tolist(), miejsce=Q.tolist() if bryla else op['srodek'], a=float(u['a'] if bryla else u['c']), zdrowy=f0.tolist(), uszkodzony=f1.tolist(), **op)
 if __name__ == '__main__':
     zest, n, ile, z0 = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); t = time.time()
-    mg = json.load(open(f'{DANE}/magnes-{n}.json')) if 'magnes' in zest else None
+    mg = json.load(open(sys.argv[6] if len(sys.argv) > 6 else f'{DANE}/magnes-{n}.json')) if 'magnes' in zest else None
     with Pool(int(sys.argv[5]) if len(sys.argv) > 5 else 4) as p: R = p.map(przypadek, [(n, z0+i, mg) for i in range(ile)], chunksize=2)
     R = [r for r in R if r]; json.dump(R, open(f'{DANE}/obce-{n}-{zest}.json', 'w')); print(n, zest, len(R), 'z', ile, round(time.time()-t), 's')

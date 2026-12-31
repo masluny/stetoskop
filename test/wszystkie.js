@@ -16,6 +16,9 @@ const SZYBKIE = [
   ['paczka.js'],
   ['pudelko.js'],
   ['pliki.js'],
+  ['cienkie.js'],
+  ['magnes.js'],
+  ['nagrania.js'],
 ];
 const WOLNE = [
   ['mody.js', 'tarcza'],

@@ -49,8 +49,10 @@ function miara(o, tab, c, poz) {
   const mp = pr.length ? max(...pr.map((k) => masa[k])) : 0;
   const pl = S.O.plamy(masa, tab, poz);
   const bl = pl.plamy.map((q) => S.odl(T.miejsca[q.srodek].p, Q) / T.L);
+  const sM = [...masa].reduce((s, q) => s + (q > mp ? q : 0), 0);
   return {
-    sM: [...masa].reduce((s, q) => s + (q > mp ? q : 0), 0),
+    w: sM < poz,
+    sM,
     obszar: pl.zbior.length / T.miejsca.length,
     plam: pl.plamy.length,
     bl1: bl[0],

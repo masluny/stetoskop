@@ -1,0 +1,560 @@
+{
+ "blacha": {
+  "czesci": [
+   {
+    "czesc": "kadlub",
+    "model": "kadlub-quad",
+    "zgodnosc": 0.011543008753724493,
+    "L": 0.4134401294215873,
+    "wykryte": [
+     67,
+     70
+    ],
+    "rodzaj": [
+     57,
+     67
+    ],
+    "wObszarze": [
+     54,
+     67
+    ],
+    "obszar": 0.03592814371257485,
+    "blad3": 0.06765919064412498
+   },
+   {
+    "czesc": "skrzynka",
+    "model": "skrzynka-quad",
+    "zgodnosc": 0.009232917399971674,
+    "L": 0.2614094798037466,
+    "wykryte": [
+     67,
+     70
+    ],
+    "rodzaj": [
+     50,
+     67
+    ],
+    "wObszarze": [
+     49,
+     67
+    ],
+    "obszar": 0.05237515225334957,
+    "blad3": 0.07591835913633824
+   },
+   {
+    "czesc": "wirnik",
+    "model": "wirnik-tri",
+    "zgodnosc": 0.034299414630610814,
+    "L": 0.16319068939314002,
+    "wykryte": [
+     68,
+     70
+    ],
+    "rodzaj": [
+     55,
+     68
+    ],
+    "wObszarze": [
+     65,
+     68
+    ],
+    "obszar": 0.03251231527093596,
+    "blad3": 0.054410312566978994
+   }
+  ],
+  "falszywe": [
+   0,
+   3000
+  ],
+  "duze": [
+   80,
+   81
+  ],
+  "wykryte": [
+   202,
+   210
+  ],
+  "obszar": 0.03792415169660679,
+  "blad1": 0.09737250732698323,
+  "blad3": 0.06388670700406701,
+  "rodzaj": [
+   162,
+   202
+  ],
+  "miejsce": {
+   "pekniecie": [
+    102,
+    123
+   ],
+   "ubytek": [
+    66,
+    79
+   ]
+  },
+  "wielkosc": {
+   "pekniecie": [
+    117,
+    123
+   ],
+   "ubytek": [
+    62,
+    79
+   ]
+  }
+ },
+ "belka": {
+  "czesci": [
+   {
+    "czesc": "stojak",
+    "model": "stojak-bar",
+    "zgodnosc": 1.1357059293004568e-8,
+    "L": 1.2560000000000004,
+    "wykryte": [
+     92,
+     100
+    ],
+    "rodzaj": [
+     92,
+     92
+    ],
+    "wObszarze": [
+     81,
+     92
+    ],
+    "obszar": 0.01639344262295082,
+    "blad3": 0.004527887202481559
+   }
+  ],
+  "falszywe": [
+   1,
+   1000
+  ],
+  "duze": [
+   48,
+   50
+  ],
+  "wykryte": [
+   92,
+   100
+  ],
+  "obszar": 0.01639344262295082,
+  "blad1": 0.0067150546215421795,
+  "blad3": 0.004527887202481559,
+  "miejsce": {
+   "pekniecie": [
+    81,
+    92
+   ]
+  },
+  "wielkosc": {
+   "pekniecie": [
+    82,
+    92
+   ]
+  }
+ },
+ "ciezarki": {
+  "pierwsza": [
+   [
+    173,
+    262
+   ],
+   [
+    208,
+    262
+   ],
+   [
+    201,
+    262
+   ]
+  ],
+  "wObszarze": [
+   [
+    231,
+    262
+   ],
+   [
+    226,
+    262
+   ],
+   [
+    206,
+    262
+   ]
+  ],
+  "obszar": [
+   0.03206106870229008,
+   0.024630541871921183,
+   0.013740458015267175
+  ],
+  "bryla": {
+   "z": [
+    {
+     "pierwsza": [
+      65,
+      121
+     ],
+     "trzy": [
+      85,
+      121
+     ],
+     "wObszarze": [
+      108,
+      121
+     ],
+     "obszar": 0.02748091603053435,
+     "blad1": 0.2197572299505315
+    },
+    {
+     "pierwsza": [
+      84,
+      121
+     ],
+     "trzy": [
+      93,
+      121
+     ],
+     "wObszarze": [
+      104,
+      121
+     ],
+     "obszar": 0.02177068214804064,
+     "blad1": 0.12594610070800266
+    },
+    {
+     "pierwsza": [
+      76,
+      121
+     ],
+     "trzy": [
+      87,
+      121
+     ],
+     "wObszarze": [
+      90,
+      121
+     ],
+     "obszar": 0.010687022900763359,
+     "blad1": 0.13418405262721686
+    }
+   ],
+   "czesci": [
+    {
+     "czesc": "korbowod",
+     "z": [
+      [
+       15,
+       48
+      ],
+      [
+       17,
+       48
+      ]
+     ]
+    },
+    {
+     "czesc": "dzwignia",
+     "z": [
+      [
+       37,
+       42
+      ],
+      [
+       38,
+       42
+      ]
+     ]
+    },
+    {
+     "czesc": "wal",
+     "z": [
+      [
+       13,
+       31
+      ],
+      [
+       21,
+       31
+      ]
+     ]
+    }
+   ]
+  },
+  "blacha": {
+   "z": [
+    {
+     "pierwsza": [
+      108,
+      141
+     ],
+     "trzy": [
+      125,
+      141
+     ],
+     "wObszarze": [
+      123,
+      141
+     ],
+     "obszar": 0.03592814371257485,
+     "blad1": 0.09494135063749579
+    },
+    {
+     "pierwsza": [
+      124,
+      141
+     ],
+     "trzy": [
+      132,
+      141
+     ],
+     "wObszarze": [
+      122,
+      141
+     ],
+     "obszar": 0.02679658952496955,
+     "blad1": 0.054888135400847006
+    },
+    {
+     "pierwsza": [
+      125,
+      141
+     ],
+     "trzy": [
+      134,
+      141
+     ],
+     "wObszarze": [
+      116,
+      141
+     ],
+     "obszar": 0.014778325123152709,
+     "blad1": 0.05208012461218994
+    }
+   ],
+   "czesci": [
+    {
+     "czesc": "kadlub",
+     "z": [
+      [
+       25,
+       47
+      ],
+      [
+       37,
+       47
+      ]
+     ]
+    },
+    {
+     "czesc": "skrzynka",
+     "z": [
+      [
+       41,
+       48
+      ],
+      [
+       44,
+       48
+      ]
+     ]
+    },
+    {
+     "czesc": "wirnik",
+     "z": [
+      [
+       42,
+       46
+      ],
+      [
+       44,
+       46
+      ]
+     ]
+    }
+   ]
+  },
+  "belka": {
+   "z": [
+    {
+     "pierwsza": [
+      49,
+      49
+     ],
+     "trzy": [
+      49,
+      49
+     ],
+     "wObszarze": [
+      41,
+      49
+     ],
+     "obszar": 0.020491803278688523,
+     "blad1": 0.006586484886215893
+    },
+    {
+     "pierwsza": [
+      49,
+      49
+     ],
+     "trzy": [
+      49,
+      49
+     ],
+     "wObszarze": [
+      35,
+      49
+     ],
+     "obszar": 0.012295081967213115,
+     "blad1": 0.005649196183880625
+    },
+    {
+     "pierwsza": [
+      49,
+      49
+     ],
+     "trzy": [
+      49,
+      49
+     ],
+     "wObszarze": [
+      37,
+      49
+     ],
+     "obszar": 0.012295081967213115,
+     "blad1": 0.006310790297190705
+    }
+   ],
+   "czesci": [
+    {
+     "czesc": "stojak",
+     "z": [
+      [
+       49,
+       49
+      ],
+      [
+       49,
+       49
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "warunki": [
+  {
+   "grupa": "Blachy",
+   "n": "fałszywe alarmy ≤ 2%",
+   "ok": true,
+   "s": "0/3000 (0,0%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "pęknięcia ≥ 0,05 L wykryte ≥ 90%",
+   "ok": true,
+   "s": "80/81 (98,8%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "rodzaj ≥ 80%",
+   "ok": true,
+   "s": "162/202 (80,2%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "miejsce pęknięć w obszarze „90%” ≥ 80%",
+   "ok": true,
+   "s": "102/123 (82,9%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "wielkość pęknięć w przedziale „90%” ≥ 80%",
+   "ok": true,
+   "s": "117/123 (95,1%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "miejsce ubytków w obszarze „90%” ≥ 80%",
+   "ok": true,
+   "s": "66/79 (83,5%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "wielkość ubytków w przedziale „90%” ≥ 80%",
+   "ok": false,
+   "s": "62/79 (78,5%)"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "mediana obszaru ≤ 10%",
+   "ok": true,
+   "s": "3,8%"
+  },
+  {
+   "grupa": "Blachy",
+   "n": "najbliższa z trzech plam: mediana ≤ 15,0% L",
+   "ok": true,
+   "s": "6,4% (pierwsza: 9,7%)"
+  },
+  {
+   "grupa": "Belki",
+   "n": "fałszywe alarmy ≤ 2%",
+   "ok": true,
+   "s": "1/1000 (0,1%)"
+  },
+  {
+   "grupa": "Belki",
+   "n": "pęknięcia na ≥ 20% wysokości wykryte ≥ 90%",
+   "ok": true,
+   "s": "48/50 (96,0%)"
+  },
+  {
+   "grupa": "Belki",
+   "n": "miejsce pęknięć w obszarze „90%” ≥ 80%",
+   "ok": true,
+   "s": "81/92 (88,0%)"
+  },
+  {
+   "grupa": "Belki",
+   "n": "wielkość pęknięć w przedziale „90%” ≥ 80%",
+   "ok": true,
+   "s": "82/92 (89,1%)"
+  },
+  {
+   "grupa": "Belki",
+   "n": "mediana obszaru ≤ 10%",
+   "ok": true,
+   "s": "1,6%"
+  },
+  {
+   "grupa": "Belki",
+   "n": "najbliższa z trzech plam: mediana ≤ 5,0% L",
+   "ok": true,
+   "s": "0,5% (pierwsza: 0,7%)"
+  },
+  {
+   "grupa": "Ciężarki",
+   "n": "pierwsze miejsce trafione w ≥ 75%",
+   "ok": true,
+   "s": "201/262 (76,7%), bez ciężarków 173/262 (66,0%)"
+  },
+  {
+   "grupa": "Ciężarki",
+   "n": "o ≥ 10 punktów częściej niż bez",
+   "ok": true,
+   "s": "+10,7 pkt"
+  },
+  {
+   "grupa": "Ciężarki",
+   "n": "mediana obszaru ≥ 2 razy mniejsza",
+   "ok": true,
+   "s": "3,2% → 2,5% → 1,4%"
+  },
+  {
+   "grupa": "Ciężarki",
+   "n": "prawda w obszarze „90%” ≥ 80%",
+   "ok": false,
+   "s": "206/262 (78,6%)"
+  }
+ ]
+}

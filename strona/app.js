@@ -1134,7 +1134,7 @@
         if (t !== tura) return;
         $('wm-postep').hidden = true;
         $('wm-tytul').textContent =
-          { korbowod: 'Pęknięty korbowód', skrzynka: 'Pęknięty dźwigar z blachy' }[dane.przyklad] || r.pliki[0];
+          { korbowod: 'Pęknięty korbowód', kadlub: 'Pęknięty fragment kadłuba' }[dane.przyklad] || r.pliki[0];
         $('wm-wstep').textContent =
           `${r.wymiary.join(' × ')}, ${pl(r.opis.wezlow)} węzłów, ${ile(r.opis.tony.length, 'ton', 'tony', 'tonów')} ${dane.plaskownik ? 'z własnego solvera' : 'w pliku ' + r.pliki[1]}.`;
         $('wm-info').innerHTML = [
@@ -1154,6 +1154,7 @@
           prawda = L[0].replace(/^# Prawda: /, '');
           $('wm-csv').value = L.slice(1).join('\n');
           $('wm-szum').value = 1;
+          $('wm-gramy').value = r.gramy ? String(r.gramy).replace('.', ',') : '';
           szum();
         } else {
           const n = min(10, r.opis.tony.length);
@@ -1164,7 +1165,9 @@
           'Model gotowy',
           'Podaj zmierzone tony',
           r.csv
-            ? 'W przykładzie są już wpisane: pięć sesji zdrowej sztuki i trzy badanej.'
+            ? r.gramy
+              ? 'W przykładzie są już wpisane: zdrowa i badana sztuka, bez ciężarków, z jednym i z dwoma.'
+              : 'W przykładzie są już wpisane: pięć sesji zdrowej sztuki i trzy badanej.'
             : `Model przewiduje: ${r.opis.tony
                 .slice(0, 6)
                 .map((f) => pl(f, f < 100 ? 1 : 0))

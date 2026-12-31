@@ -255,7 +255,22 @@ const blisko = (a, b, t) => a.length === b.length && a.every((v, i) => abs(v - b
   blad('ucięty OP2', () => N.op2(buf('modele/dzwignia-hex8.op2').slice(0, 50001)), /ucięty|uszkodzony/);
   blad('ucięty RST', () => A.rst(buf('obce/ansys/file.rst').slice(0, 60000)), /ucięty|uszkodzony/);
   blad('to nie OP2', () => N.op2(buf('modele/plyta-hex20.inp')), /nie wygląda/);
-  blad('same powłoki', () => N.bdf(tekst('obce/nastran/plate.bdf')), /CQUAD4/);
+  blad(
+    'nic do policzenia',
+    () => N.bdf('BEGIN BULK\nGRID,1,,0.,0.,0.\nGRID,2,,1.,0.,0.\nCBUSH,1,1,1,2\nENDDATA\n'),
+    /CBUSH/,
+  );
+  blad(
+    'powłoki bez obrotów w wynikach',
+    () => {
+      const m = N.bdf(tekst('modele/panel-quad.bdf'));
+      B.przygotuj(
+        m,
+        N.op2(buf('modele/panel-quad.op2')).map((t) => ({ ...t, r: undefined })),
+      );
+    },
+    /obrotów/,
+  );
   blad(
     'materiał bez gęstości',
     () =>
@@ -398,7 +413,7 @@ const blisko = (a, b, t) => a.length === b.length && a.every((v, i) => abs(v - b
       cz.set(++id, [a, b]);
       vm.runInContext('onmessage', ctx)({ data: { id, typ, dane } });
     });
-  const m = await pyt('wlasny-model', { przyklad: true });
+  const m = await pyt('wlasny-model', { przyklad: 'korbowod' });
   ok(
     'strona: przykład wczytany',
     m.csv.includes('Prawda') &&

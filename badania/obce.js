@@ -36,7 +36,11 @@ function baza(nazwa) {
         const m = N.bdf(tekst(f + '.bdf'));
         return B.przygotuj(m, N.obroc(m, N.op2(bufor(f + '.op2'))));
       })()
-    : B.przygotuj(C.inp(tekst(f + '.inp')), C.frd(tekst(f + '.frd')));
+    : (() => {
+        const m = C.inp(tekst(f + '.inp')),
+          t = tekst(f + '.frd');
+        return B.przygotuj(m, C.zloz(m, C.frd(t), t));
+      })();
 }
 const ile = 10; // tonów w pomiarze
 function wczytaj(nazwa) {

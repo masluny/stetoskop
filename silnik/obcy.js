@@ -685,7 +685,10 @@ const Obcy = (() => {
         }
         return { p, n: t.miejsca[s.srodek].n, masa: s.masa, wezel: B.model.nr[b], miejsc: s.miejsca.length };
       });
-      const [a, s, c] = kwantyle(o, naj, [(1 - poz.wielkosc) / 2, 0.5, (1 + poz.wielkosc) / 2]);
+      const [a0, s, c0] = kwantyle(o, naj, [(1 - poz.wielkosc) / 2, 0.5, (1 + poz.wielkosc) / 2]);
+      /* Hipotezy mają wielkości co ok. 40%, więc prawda leżąca między dwiema sąsiednimi należy do obu. Tak samo liczyły
+         przedział kalibracja i zamknięte testy (badania/ocena-obcy.js). */
+      const [a, c] = [a0 / 1.2, c0 * 1.2];
       out.wielkosc = { od: a, srodek: s, doo: c };
       const poles = (r) => (PI * r * r) / 2,
         obj = (r) => (2 / 3) * PI * r ** 3;
