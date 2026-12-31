@@ -121,9 +121,9 @@ const pobierz = (port, adres) =>
   const drugi = await new Promise((g) => s2.stdout.on('data', (d) => g(/localhost:(\d+)/.exec(d)?.[1])));
   ok('zajęty port: bierze następny', +drugi === port + 1, drugi);
   s.removeAllListeners('exit');
-  s.kill();
-  s2.kill();
-  fs.rmSync(D, { recursive: true });
+  // Windows nie skasuje katalogu, dopóki żyje proces, który w nim działał
+  await Promise.all([s, s2].map((q) => new Promise((g) => (q.on('exit', g), q.kill()))));
+  fs.rmSync(D, { recursive: true, maxRetries: 10, retryDelay: 200 });
   console.log(bad ? 'BŁĘDY: ' + bad : 'paczka: wszystko w porządku');
   process.exitCode = bad ? 1 : 0;
 })().catch((e) => {

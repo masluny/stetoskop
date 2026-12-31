@@ -64,7 +64,7 @@ const uruchom = (z) =>
   new Promise((gotowe) => {
     const t = Date.now();
     let tekst = '';
-    const p = spawn(z.cmd, z.arg);
+    const p = spawn(z.cmd, z.arg, { env: { ...process.env, PYTHONUTF8: '1' } }); // Python w Windows pisze inaczej w cp1252
     p.stdout.on('data', (d) => (tekst += d));
     p.stderr.on('data', (d) => (tekst += d));
     p.on('close', (kod) => {
